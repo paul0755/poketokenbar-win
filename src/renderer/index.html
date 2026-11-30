@@ -779,7 +779,6 @@
 <link rel="stylesheet" href="boss.css" />
 <link rel="stylesheet" href="digibattle.css" />
 <link rel="stylesheet" href="typechart.css" />
-<link rel="stylesheet" href="ladder.css" />
 
 <nav>
   <button data-tab="home" class="on">홈</button>
@@ -945,7 +944,6 @@
       <button data-view="mine" class="on"><span class="w-poke">🏠 내 방</span><span class="w-digi">🌐 내 디지털 월드</span></button>
       <button data-view="guild">🏰 길드</button>
       <button data-view="list">📋 길드 목록</button>
-      <button data-view="ladder" title="사다리 타기 — 커피 내기 · 당번 정하기">🪜 사다리</button>
       <span class="c"><span class="mw">포켓몬</span>을 누르면 깡충 · 이름표</span>
     </div>
     <div id="rmMineView">
@@ -993,39 +991,6 @@
       <div class="rm-rec" id="rmRec"></div>
       </div>
     </div>
-    </div>
-
-    <!-- 🪜 사다리 타기 (ladder.js) — 커피 내기 같은 걸 정하는 놀이. 세이브 · 서버와 상관없다 -->
-    <div id="ldView" hidden>
-      <div class="gd-box ld-box">
-        <div class="hd"><b>🪜 사다리 타기</b><span class="sp"></span>
-          <button class="mini2" id="ldMinus" title="한 명 빼기">−</button><b class="ld-n" id="ldN"></b><button class="mini2" id="ldPlus" title="한 명 더">+</button>
-        </div>
-        <div class="sub">위에 이름, 아래에 결과를 적고 사다리를 만드세요. 가로줄은 가려 두었다가 이름을 누르면 탑니다</div>
-        <div class="ld-quick" id="ldQuick">
-          <button class="mini2" data-preset="coffee">☕ 커피 한 명</button>
-          <button class="mini2" data-preset="order">🔢 순서 정하기</button>
-          <button class="mini2" id="ldGuild">🙋 길드원 불러오기</button>
-          <button class="mini2" data-preset="clear">↺ 비우기</button>
-        </div>
-        <div class="ld-stage">
-          <div class="ld-row" id="ldTop"></div>
-          <div class="ld-mid">
-            <svg id="ldSvg" xmlns="http://www.w3.org/2000/svg"></svg>
-            <button class="ld-cover" id="ldCover" hidden>🙈 가려 둔 사다리<small>위의 이름을 누르면 탑니다 · 여기를 누르면 펼칩니다</small></button>
-          </div>
-          <div class="ld-row" id="ldBot"></div>
-        </div>
-        <div class="ld-acts">
-          <button class="ld-go" id="ldMake">🪜 사다리 만들기</button>
-          <button class="ld-go" id="ldAll" hidden>🏃 모두 타기</button>
-          <button class="mini2" id="ldShow" hidden>🙈 펼치기</button>
-          <button class="mini2" id="ldRe" hidden>🔀 다시 섞기</button>
-          <button class="mini2" id="ldEdit" hidden>✏️ 고치기</button>
-          <label class="gd-share ld-hide"><input type="checkbox" id="ldHide" /> 결과도 가리기</label>
-        </div>
-        <div class="ld-res" id="ldRes" hidden></div>
-      </div>
     </div>
 
     <!-- 길드 목록 (guild.js) — 목록에 올린 길드 · 길드 랭킹 -->
@@ -1391,4 +1356,3 @@
 <script src="guild.js"></script>
 <script src="boss.js"></script>
 <script src="mall.js"></script>
-<script src="ladder.js"></script>

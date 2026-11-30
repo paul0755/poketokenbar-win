@@ -1,9 +1,25 @@
-/* 🪜 사다리 타기 — 방 탭의 한 칸. 커피 내기 · 당번 정하기 같은 걸 정하는 놀이.
+/* 🪜 사다리 타기 — 설정 창(settings.html)의 한 칸. 커피 내기 · 당번 정하기 같은 걸 정하는 놀이.
  * 앱 세이브 · 서버와 상관없다. 적어 둔 이름 · 결과만 이 PC 에 기억한다(localStorage). */
 (() => {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const say = (m, k) => (typeof window.toast === "function" ? window.toast(m, k) : null);
+  // 설정 창에는 알림(toast)이 없다 — 창 아래에 잠깐 띄운다
+  const say = (m, k) => {
+    if (typeof window.toast === "function") return window.toast(m, k);
+    let el = document.getElementById("ldToast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "ldToast";
+      el.className = "ld-toast";
+      document.body.appendChild(el);
+    }
+    el.textContent = m;
+    el.classList.toggle("hot", k === "shiny");
+    el.classList.toggle("bad", k === "bad");
+    el.classList.add("on");
+    clearTimeout(say.t);
+    say.t = setTimeout(() => el.classList.remove("on"), 2600);
+  };
   const view = $("ldView");
   if (!view) return;
 

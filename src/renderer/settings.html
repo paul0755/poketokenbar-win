@@ -1,6 +1,7 @@
 <!doctype html>
 <meta charset="utf-8" />
 <title>설정</title>
+<link rel="stylesheet" href="ladder.css" />
 <style>
   :root {
     --bg: #14151a; --card: #1e2027; --line: #2c2f38;
@@ -100,6 +101,28 @@
   @keyframes kbdblink { 50% { border-color: var(--line); } }
   .note.warn { color: #ffb36b; }
   .danger:hover { background: #2e1c1c; }
+  /* 칸 — 접고 펼친다(settings-fold.js 가 이 PC 에 기억). 접혀 있어도 제목 옆에 지금 값이 보인다 */
+  .grp { border-bottom: 1px solid var(--line); }
+  .grp > summary, details.tool > summary, details.more > summary { list-style: none; cursor: pointer; -webkit-app-region: no-drag; }
+  .grp > summary::-webkit-details-marker, details.tool > summary::-webkit-details-marker, details.more > summary::-webkit-details-marker { display: none; }
+  .grp > summary { display: flex; align-items: center; gap: 9px; padding: 11px 2px; }
+  .grp > summary:hover .gt { color: var(--accent); }
+  .gi { width: 20px; text-align: center; font-size: 15px; }
+  .gt { font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+  .gs { flex: 1; min-width: 0; text-align: right; font-size: 10.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gc { font-style: normal; font-size: 11px; color: var(--dim); transition: transform .15s; }
+  .grp[open] > summary .gc, details.tool[open] > summary .gc { transform: rotate(180deg); }
+  .gb { padding: 0 0 10px; }
+  details.more > summary { display: inline-block; margin-top: 6px; font-size: 10.5px; color: #7fb2ff; }
+  details.more > summary:hover { text-decoration: underline; }
+  details.more[open] > summary { margin-bottom: 2px; }
+  .seg { display: flex; gap: 4px; margin: 2px 0 7px; }
+  .seg button.on { color: #14151a; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+  .lim-pane[hidden] { display: none; }
+  details.tool { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 7px; }
+  details.tool > summary { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 12px; font-weight: 600; }
+  details.tool > summary span { flex: 1; min-width: 0; font-size: 10.5px; font-weight: 400; color: var(--dim); }
+  details.tool > .row { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; }
 </style>
 
 <header>
@@ -108,7 +131,9 @@
 </header>
 
 <div class="scroll">
-  <h4>난이도</h4>
+  <details class="grp" data-g="game" open>
+    <summary><span class="gi">🎮</span><span class="gt">게임</span><span class="gs" id="gs-game"></span><i class="gc">▾</i></summary>
+    <div class="gb">
   <div class="row">
     <div class="top">
       <span class="k">성장 속도</span>
@@ -144,8 +169,11 @@
     </div>
     <div class="note" id="burnNote"></div>
   </div>
-
-  <h4>알림</h4>
+    </div>
+  </details>
+  <details class="grp" data-g="limit">
+    <summary><span class="gi">📊</span><span class="gt">한도 · 알림</span><span class="gs" id="gs-limit"></span><i class="gc">▾</i></summary>
+    <div class="gb">
   <div class="row">
     <div class="top">
       <span class="k">알림 켜기</span>
@@ -161,8 +189,45 @@
     </div>
     <div class="note">Codex 주간 사용률이 이 값을 넘는 순간 한 번 알립니다.</div>
   </div>
+  <div class="seg" id="limSeg"><button data-pane="pct" class="on">퍼센트로 맞추기</button><button data-pane="direct">토큰 수 직접 입력</button></div>
+  <div class="lim-pane" data-pane="pct">
+  <div class="row">
+    <div class="note" id="calibNeed" style="margin:0 0 8px"></div>
+    <details class="more"><summary>ⓘ 이 숫자는 어디서 보나요 (/usage)</summary>
+      <div class="note">
+      토큰 단위 한도는 어디에도 공개돼 있지 않습니다. 대신 <b>지금 몇 %인지</b>만
+      알려 주시면 한도를 역산합니다 — 쓴 양은 이미 정확히 재고 있으니까요.<br />
+      터미널에서 <b>claude</b> 를 띄우고 <b>/usage</b> 를 치면 나오는 숫자입니다.
+      한 번만 맞춰 두면 그 뒤로는 계속 막대가 나옵니다.
+    </div>
+    </details>
+    <div class="top" style="margin-bottom:6px">
+      <span class="k">주간 리셋</span>
+      <select id="resetDay"><option value="0">일요일</option><option value="1">월요일</option><option value="2">화요일</option><option value="3">수요일</option><option value="4">목요일</option><option value="5">금요일</option><option value="6">토요일</option></select>
+      <select id="resetHour"><option value="0">오전 12시</option><option value="1">오전 1시</option><option value="2">오전 2시</option><option value="3">오전 3시</option><option value="4">오전 4시</option><option value="5">오전 5시</option><option value="6">오전 6시</option><option value="7">오전 7시</option><option value="8">오전 8시</option><option value="9">오전 9시</option><option value="10">오전 10시</option><option value="11">오전 11시</option><option value="12">오후 12시</option><option value="13">오후 1시</option><option value="14">오후 2시</option><option value="15">오후 3시</option><option value="16">오후 4시</option><option value="17">오후 5시</option><option value="18">오후 6시</option><option value="19">오후 7시</option><option value="20">오후 8시</option><option value="21">오후 9시</option><option value="22">오후 10시</option><option value="23">오후 11시</option></select>
+    </div>
+    <details class="more"><summary>ⓘ 리셋 시각이 왜 필요한가요</summary>
+      <div class="note">
+      Claude 주간 한도는 정해진 요일·시각에 리셋됩니다. 이걸 모르면 "최근 7일"로 세는데,
+      그건 Claude가 세는 창과 다른 값입니다 — 리셋 직후에도 지난주 사용분이 남아
+      한도가 몇십 배 틀리게 역산됩니다. <b>/usage</b> 에 적힌 재설정 시각을 그대로 넣어 주세요.
+    </div>
+    </details>
 
-  <h4>한도 (직접 입력)</h4>
+    <div class="top" style="margin-bottom:6px">
+      <span class="k">Claude 5시간이 지금</span>
+      <input type="number" id="calClaudeBlock" min="1" max="100" placeholder="%" />
+      <button id="calClaudeBlockGo">맞추기</button>
+    </div>
+    <div class="top">
+      <span class="k">Claude 주간이 지금</span>
+      <input type="number" id="calClaudeWeek" min="1" max="100" placeholder="%" />
+      <button id="calClaudeWeekGo">맞추기</button>
+    </div>
+    <div class="note" id="calNote"></div>
+  </div>
+  </div>
+  <div class="lim-pane" data-pane="direct" hidden>
   <div class="row">
     <div class="note" style="margin:0 0 8px">
       한도를 모르면 막대를 그릴 수 없어 쓴 양만 숫자로 나옵니다.
@@ -183,95 +248,12 @@
     </div>
     <div class="note">Codex 주간은 제공자가 알려주므로 입력하지 않아도 됩니다.</div>
   </div>
-
-  <h4>한도 맞추기 (퍼센트로)</h4>
-  <div class="row">
-    <div class="note" id="calibNeed" style="margin:0 0 8px"></div>
-    <div class="note" style="margin:0 0 8px">
-      토큰 단위 한도는 어디에도 공개돼 있지 않습니다. 대신 <b>지금 몇 %인지</b>만
-      알려 주시면 한도를 역산합니다 — 쓴 양은 이미 정확히 재고 있으니까요.<br />
-      터미널에서 <b>claude</b> 를 띄우고 <b>/usage</b> 를 치면 나오는 숫자입니다.
-      한 번만 맞춰 두면 그 뒤로는 계속 막대가 나옵니다.
-    </div>
-    <div class="top" style="margin-bottom:6px">
-      <span class="k">주간 리셋</span>
-      <select id="resetDay"><option value="0">일요일</option><option value="1">월요일</option><option value="2">화요일</option><option value="3">수요일</option><option value="4">목요일</option><option value="5">금요일</option><option value="6">토요일</option></select>
-      <select id="resetHour"><option value="0">오전 12시</option><option value="1">오전 1시</option><option value="2">오전 2시</option><option value="3">오전 3시</option><option value="4">오전 4시</option><option value="5">오전 5시</option><option value="6">오전 6시</option><option value="7">오전 7시</option><option value="8">오전 8시</option><option value="9">오전 9시</option><option value="10">오전 10시</option><option value="11">오전 11시</option><option value="12">오후 12시</option><option value="13">오후 1시</option><option value="14">오후 2시</option><option value="15">오후 3시</option><option value="16">오후 4시</option><option value="17">오후 5시</option><option value="18">오후 6시</option><option value="19">오후 7시</option><option value="20">오후 8시</option><option value="21">오후 9시</option><option value="22">오후 10시</option><option value="23">오후 11시</option></select>
-    </div>
-    <div class="note" style="margin:0 0 8px">
-      Claude 주간 한도는 정해진 요일·시각에 리셋됩니다. 이걸 모르면 "최근 7일"로 세는데,
-      그건 Claude가 세는 창과 다른 값입니다 — 리셋 직후에도 지난주 사용분이 남아
-      한도가 몇십 배 틀리게 역산됩니다. <b>/usage</b> 에 적힌 재설정 시각을 그대로 넣어 주세요.
-    </div>
-
-    <div class="top" style="margin-bottom:6px">
-      <span class="k">Claude 5시간이 지금</span>
-      <input type="number" id="calClaudeBlock" min="1" max="100" placeholder="%" />
-      <button id="calClaudeBlockGo">맞추기</button>
-    </div>
-    <div class="top">
-      <span class="k">Claude 주간이 지금</span>
-      <input type="number" id="calClaudeWeek" min="1" max="100" placeholder="%" />
-      <button id="calClaudeWeekGo">맞추기</button>
-    </div>
-    <div class="note" id="calNote"></div>
   </div>
-
-  <h4>읽는 곳</h4>
-  <div class="row">
-    <div class="note" style="margin:0 0 9px">
-      기본 경로를 자동으로 찾습니다. 못 찾거나 다른 곳에 있으면 여기서 더해 주세요 —
-      <b>기본 경로를 대체하지 않고 추가로</b> 읽습니다.
     </div>
-    <div id="pathLogs"></div>
-    <!-- 버튼에 하는 일을 다 적는다. 옆에 설명 글자를 두고 버튼에는 도구
-         이름만 적으면, 그 글자를 못 본 사람은 눌렀을 때 뭐가 일어날지 모른다. -->
-    <div class="addrow">
-      <button data-add="claude">＋ Claude 로그 폴더 추가</button>
-      <button data-add="codex">＋ Codex 로그 폴더 추가</button>
-    </div>
-  </div>
-  <div class="row">
-    <div class="note" style="margin:0 0 9px">
-      <b>사용률(%)</b>은 도구가 직접 적어 두는 파일에서 읽습니다.
-      없으면 막대 없이 쓴 양만 나옵니다 — 설정 › 한도 맞추기로 대신할 수 있습니다.
-    </div>
-    <div id="pathQuota"></div>
-    <div class="note" style="margin-top:9px">
-      <b>5시간 한도 막대를 실시간으로 보려면</b> — Claude 데스크톱 앱은 사용률을
-      앱이 켜질 때와 한도에 막혔을 때만 파일에 적습니다(하루 1~2회). 그래서 대부분은
-      몇 시간 묵은 값입니다.
-      <br /><br />
-      <code>clanker-usage</code> 를 설치하면 그 값을 실시간으로 받아 파일로 남기고,
-      이 앱이 그 파일을 읽습니다. 설치는 선택입니다 — 없으면 지금처럼 동작합니다.
-      <br /><br />
-      <b>설치 전에 알아 두실 것:</b> 그 도구는 사용률을 받아오려고
-      <code>~/.claude/.credentials.json</code> 을 읽고 토큰을 갱신합니다.
-      <b>이 앱은 인증 정보에 손대지 않습니다</b> — 그 도구가 떨궈 둔 결과 파일만 읽습니다.
-      쓸지 말지는 직접 정하세요.
-      <br /><br />
-      <code>pip install ccusage</code> → <code>ccusage daemon</code>
-      <br />
-      (npm 에도 같은 이름의 다른 도구가 있습니다. 그쪽은 토큰 집계용이라 한도가 안 나옵니다)
-    </div>
-  </div>
-
-  <h4>트레이</h4>
-  <div class="row">
-    <div class="top">
-      <span class="k">아이콘</span>
-      <select id="trayIcon">
-        <option value="logo">앱 로고</option>
-        <option value="mon">현재 포켓몬</option>
-      </select>
-    </div>
-    <div class="note">
-      알림 영역에는 앱이 여럿 모여 있습니다. 16px로 줄인 포켓몬은 뭉개져서
-      알아보기 어려우니 기본은 로고입니다.
-    </div>
-  </div>
-
-  <h4>펫</h4>
+  </details>
+  <details class="grp" data-g="pet">
+    <summary><span class="gi">🐾</span><span class="gt">펫</span><span class="gs" id="gs-pet"></span><i class="gc">▾</i></summary>
+    <div class="gb">
   <div class="row">
     <div class="top">
       <span class="k">크기</span>
@@ -336,8 +318,24 @@
       "지금 불러오기"처럼 직접 부르는 건 막지 않습니다.
     </div>
   </div>
-
-  <h4>일반</h4>
+    </div>
+  </details>
+  <details class="grp" data-g="app">
+    <summary><span class="gi">🖥️</span><span class="gt">앱</span><span class="gs" id="gs-app"></span><i class="gc">▾</i></summary>
+    <div class="gb">
+  <div class="row">
+    <div class="top">
+      <span class="k">트레이 아이콘</span>
+      <select id="trayIcon">
+        <option value="logo">앱 로고</option>
+        <option value="mon">현재 포켓몬</option>
+      </select>
+    </div>
+    <div class="note">
+      알림 영역에는 앱이 여럿 모여 있습니다. 16px로 줄인 포켓몬은 뭉개져서
+      알아보기 어려우니 기본은 로고입니다.
+    </div>
+  </div>
   <div class="row">
     <div class="top">
       <span class="k">갱신 주기</span>
@@ -365,22 +363,118 @@
     </div>
     <div class="note" id="hotkeyNote"></div>
   </div>
+    </div>
+  </details>
+  <details class="grp" data-g="online">
+    <summary><span class="gi">🌐</span><span class="gt">온라인</span><span class="gs" id="gs-online"></span><i class="gc">▾</i></summary>
+    <div class="gb">
   <div class="row">
     <div class="top">
-      <span class="k">온라인 기능 (실시간 배틀)</span>
+      <span class="k">온라인 기능 (결투 · 길드 · 커플)</span>
       <label class="sw"><input type="checkbox" id="onlineOn" /><span></span></label>
     </div>
-    <div class="top" style="margin-top:6px">
-      <span class="k" style="font-weight:400;color:var(--dim)">중계 서버</span>
-      <input type="text" id="onlineRelay" placeholder="" style="flex:2" />
-    </div>
     <div class="note">
-      켜면 배틀 탭의 실시간 배틀이 중계 서버에 접속합니다. <b>보내는 건 팀 코드와 이름뿐</b>이고,
-      토큰 사용 기록은 보내지 않습니다. 서버는 아무것도 저장하지 않습니다. 비워 두면 기본 서버를 씁니다.
+      켜면 실시간 결투 · 길드 · 💞 커플이 중계 서버에 접속합니다. <b>토큰 사용 기록은 보내지 않습니다.</b>
+      실시간 결투 방은 팀 코드와 이름만 오가고 아무것도 저장하지 않습니다.
+      길드 · 커플은 방 사진(이름 · 방 · 대표 팀)을 저장하고, 길드는 공개를 켠 사람의 토큰 합계만 받습니다.
+    </div>
+    <details class="more"><summary>고급 — 중계 서버 주소</summary>
+      <div class="top" style="margin-top:4px">
+        <span class="k" style="font-weight:400;color:var(--dim)">중계 서버</span>
+        <input type="text" id="onlineRelay" placeholder="" style="flex:2" />
+      </div>
+      <div class="note">비워 두면 기본 서버를 씁니다.</div>
+    </details>
+  </div>
+    </div>
+  </details>
+  <details class="grp" data-g="paths">
+    <summary><span class="gi">📂</span><span class="gt">읽는 곳</span><span class="gs" id="gs-paths"></span><i class="gc">▾</i></summary>
+    <div class="gb">
+  <div class="row">
+    <div class="note" style="margin:0 0 9px">
+      기본 경로를 자동으로 찾습니다. 못 찾거나 다른 곳에 있으면 여기서 더해 주세요 —
+      <b>기본 경로를 대체하지 않고 추가로</b> 읽습니다.
+    </div>
+    <div id="pathLogs"></div>
+    <!-- 버튼에 하는 일을 다 적는다. 옆에 설명 글자를 두고 버튼에는 도구
+         이름만 적으면, 그 글자를 못 본 사람은 눌렀을 때 뭐가 일어날지 모른다. -->
+    <div class="addrow">
+      <button data-add="claude">＋ Claude 로그 폴더 추가</button>
+      <button data-add="codex">＋ Codex 로그 폴더 추가</button>
     </div>
   </div>
-
-  <h4>데이터</h4>
+  <div class="row">
+    <div class="note" style="margin:0 0 9px">
+      <b>사용률(%)</b>은 도구가 직접 적어 두는 파일에서 읽습니다.
+      없으면 막대 없이 쓴 양만 나옵니다 — 위 📊 한도 · 알림 칸에서 퍼센트로 맞춰 대신할 수 있습니다.
+    </div>
+    <div id="pathQuota"></div>
+    <details class="more"><summary>ⓘ 5시간 막대를 실시간으로 보려면 (clanker-usage)</summary>
+      <div class="note">
+      <b>5시간 한도 막대를 실시간으로 보려면</b> — Claude 데스크톱 앱은 사용률을
+      앱이 켜질 때와 한도에 막혔을 때만 파일에 적습니다(하루 1~2회). 그래서 대부분은
+      몇 시간 묵은 값입니다.
+      <br /><br />
+      <code>clanker-usage</code> 를 설치하면 그 값을 실시간으로 받아 파일로 남기고,
+      이 앱이 그 파일을 읽습니다. 설치는 선택입니다 — 없으면 지금처럼 동작합니다.
+      <br /><br />
+      <b>설치 전에 알아 두실 것:</b> 그 도구는 사용률을 받아오려고
+      <code>~/.claude/.credentials.json</code> 을 읽고 토큰을 갱신합니다.
+      <b>이 앱은 인증 정보에 손대지 않습니다</b> — 그 도구가 떨궈 둔 결과 파일만 읽습니다.
+      쓸지 말지는 직접 정하세요.
+      <br /><br />
+      <code>pip install ccusage</code> → <code>ccusage daemon</code>
+      <br />
+      (npm 에도 같은 이름의 다른 도구가 있습니다. 그쪽은 토큰 집계용이라 한도가 안 나옵니다)
+    </div>
+    </details>
+  </div>
+    </div>
+  </details>
+  <details class="grp" data-g="tools">
+    <summary><span class="gi">🧰</span><span class="gt">도구</span><span class="gs" id="gs-tools"></span><i class="gc">▾</i></summary>
+    <div class="gb">
+  <details class="tool" data-g="ladder">
+    <summary>🪜 사다리 타기<span>커피 내기 · 당번 정하기</span><i class="gc">▾</i></summary>
+  <div class="row" id="ldView">
+    <div class="ld-box">
+      <div class="hd"><span class="k">인원</span>
+        <button id="ldMinus" title="한 명 빼기">−</button><b class="ld-n" id="ldN"></b><button id="ldPlus" title="한 명 더">+</button>
+      </div>
+      <div class="note">위에 이름, 아래에 결과를 적고 사다리를 만드세요. 가로줄은 가려 두었다가 이름을 누르면 탑니다.
+        적은 이름 · 결과는 이 PC 에만 기억합니다.</div>
+      <div class="ld-quick" id="ldQuick">
+        <button data-preset="coffee">☕ 커피 한 명</button>
+        <button data-preset="order">🔢 순서 정하기</button>
+        <button id="ldGuild">🙋 길드원 불러오기</button>
+        <button data-preset="clear">↺ 비우기</button>
+      </div>
+      <div class="ld-stage">
+        <div class="ld-row" id="ldTop"></div>
+        <div class="ld-mid">
+          <svg id="ldSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+          <button class="ld-cover" id="ldCover" hidden>🙈 가려 둔 사다리<small>위의 이름을 누르면 탑니다 · 여기를 누르면 펼칩니다</small></button>
+        </div>
+        <div class="ld-row" id="ldBot"></div>
+      </div>
+      <div class="ld-acts">
+        <button class="ld-go" id="ldMake">🪜 사다리 만들기</button>
+        <button class="ld-go" id="ldAll" hidden>🏃 모두 타기</button>
+        <button id="ldShow" hidden>🙈 펼치기</button>
+        <button id="ldRe" hidden>🔀 다시 섞기</button>
+        <button id="ldEdit" hidden>✏️ 고치기</button>
+        <label class="ld-hide"><input type="checkbox" id="ldHide" /> 결과도 가리기</label>
+      </div>
+      <div class="ld-res" id="ldRes" hidden></div>
+    </div>
+  </div>
+  </details>
+    </div>
+  </details>
+  <details class="grp" data-g="data">
+    <summary><span class="gi">💾</span><span class="gt">데이터</span><span class="gs" id="gs-data"></span><i class="gc">▾</i></summary>
+    <div class="gb">
   <div class="row">
     <div class="top">
       <span class="k">저장 폴더 열기</span>
@@ -423,6 +517,10 @@
       지우기 직전의 판은 위 백업에 남습니다.
     </div>
   </div>
+    </div>
+  </details>
 </div>
 
 <script src="settings.js"></script>
+<script src="ladder.js"></script>
+<script src="settings-fold.js"></script>

@@ -1,16 +1,15 @@
-/* 🪜 사다리 타기 — ladder.js. 방 탭 위의 바꾸기 단추는 room.css 의 .rm-switch 를 같이 쓴다 */
+/* 🪜 사다리 타기 — ladder.js. 설정 창(settings.html)의 한 칸. 설정 창의 단추 · .row 꼴을 그대로 쓰고 나머지만 여기서 */
 .ld-box .hd { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-.ld-box .hd b { margin: 0; }
+.ld-box .hd .k { flex: 1; min-width: 0; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ld-box .hd .sp { flex: 1; }
-.ld-box .hd .mini2 { padding: 2px 9px; font-size: 13px; line-height: 1.2; }
+.ld-box .hd button { padding: 1px 9px; font-size: 13px; line-height: 1.3; }
 .ld-box .ld-n { min-width: 34px; text-align: center; font-size: 12px; }
-.ld-box .sub { color: var(--muted); font-size: 10.5px; line-height: 1.5; margin-bottom: 8px; }
+.ld-box .note { margin-bottom: 8px; }
 
 .ld-quick { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
-.ld-quick .mini2 { padding: 4px 9px; font-size: 10.5px; }
-body.world-digimon #ldGuild { display: none; }
+.ld-quick button { padding: 4px 9px; font-size: 10.5px; }
 
-.ld-stage { background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 4px; }
+.ld-stage { background: var(--card2, #22252d); border: 1px solid var(--line); border-radius: 10px; padding: 8px 4px; }
 .ld-row { display: grid; gap: 4px; }
 .ld-in {
   min-width: 0; width: 100%; padding: 5px 2px; font: inherit; font-size: 11px; text-align: center;
@@ -39,14 +38,17 @@ body.world-digimon #ldGuild { display: none; }
   background: repeating-linear-gradient(135deg, #262a33 0 10px, #2c303a 10px 20px); border: 1px dashed #4a4e5a; border-radius: 8px;
 }
 .ld-cover small { font-size: 10px; font-weight: 600; color: var(--muted); }
-.ld-cover[hidden] { display: none; }
+.ld-cover:hover { background: repeating-linear-gradient(135deg, #2a2e38 0 10px, #30343f 10px 20px); }
+#ldView [hidden] { display: none !important; } /* 설정 창에는 [hidden] 을 이기는 규칙이 없다 — display 를 준 칸도 숨게 */
 
 .ld-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 .ld-go {
   padding: 7px 14px; font: inherit; font-size: 12px; font-weight: 800; border-radius: 9px; cursor: pointer;
   color: #14151a; background: var(--accent); border: 1px solid var(--accent);
 }
-.ld-hide { margin-left: auto; }
+.ld-go:hover { background: var(--accent); filter: brightness(1.08); }
+.ld-hide { margin-left: auto; display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.ld-hide input { accent-color: var(--accent); margin: 0; }
 #ldView.made .ld-hide { display: none; }
 
 .ld-res { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
@@ -57,3 +59,14 @@ body.world-digimon #ldGuild { display: none; }
 .ld-res em { font-style: normal; font-weight: 700; }
 .ld-res .hot em { color: var(--accent); }
 .ld-res .hot::after { content: "🎉"; }
+
+/* 설정 창의 알림 — 창 아래에 잠깐 */
+.ld-toast {
+  position: fixed; left: 50%; bottom: 14px; transform: translate(-50%, 8px); opacity: 0; pointer-events: none; z-index: 9;
+  max-width: calc(100% - 32px); padding: 7px 13px; border-radius: 9px; font-size: 11.5px; font-weight: 700;
+  color: var(--text); background: #2b2f39; border: 1px solid var(--line); box-shadow: 0 6px 18px rgba(0, 0, 0, .45);
+  transition: opacity .18s, transform .18s;
+}
+.ld-toast.on { opacity: 1; transform: translate(-50%, 0); }
+.ld-toast.hot { color: #14151a; background: var(--accent); border-color: var(--accent); }
+.ld-toast.bad { color: #ffb4b4; border-color: #5a2a2a; }
