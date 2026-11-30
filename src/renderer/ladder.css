@@ -1,0 +1,59 @@
+/* 🪜 사다리 타기 — ladder.js. 방 탭 위의 바꾸기 단추는 room.css 의 .rm-switch 를 같이 쓴다 */
+.ld-box .hd { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.ld-box .hd b { margin: 0; }
+.ld-box .hd .sp { flex: 1; }
+.ld-box .hd .mini2 { padding: 2px 9px; font-size: 13px; line-height: 1.2; }
+.ld-box .ld-n { min-width: 34px; text-align: center; font-size: 12px; }
+.ld-box .sub { color: var(--muted); font-size: 10.5px; line-height: 1.5; margin-bottom: 8px; }
+
+.ld-quick { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+.ld-quick .mini2 { padding: 4px 9px; font-size: 10.5px; }
+body.world-digimon #ldGuild { display: none; }
+
+.ld-stage { background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 4px; }
+.ld-row { display: grid; gap: 4px; }
+.ld-in {
+  min-width: 0; width: 100%; padding: 5px 2px; font: inherit; font-size: 11px; text-align: center;
+  color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; user-select: text;
+}
+.ld-in:focus { outline: none; border-color: var(--accent); }
+.ld-who, .ld-prize {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 5px 2px; font: inherit; font-size: 11px; font-weight: 700; text-align: center; border-radius: 7px;
+}
+.ld-who { color: var(--c); background: var(--bg); border: 1.5px solid var(--c); cursor: pointer; }
+.ld-who:hover { background: color-mix(in srgb, var(--c) 18%, var(--bg)); }
+.ld-who.rode { color: #14151a; background: var(--c); cursor: default; }
+.ld-prize { display: block; color: var(--muted); background: var(--bg); border: 1px solid var(--line); }
+.ld-prize.hit { color: #14151a; background: var(--c); border-color: var(--c); animation: ld-pop 0.35s ease-out; }
+@keyframes ld-pop { from { transform: scale(0.8); } to { transform: scale(1); } }
+
+.ld-mid { position: relative; margin: 2px 0; }
+#ldSvg { display: block; width: 100%; }
+#ldSvg .ld-pole { stroke: #4a4e5a; stroke-width: 3; stroke-linecap: round; }
+#ldSvg .ld-rung { stroke: #4a4e5a; stroke-width: 3; stroke-linecap: round; }
+#ldSvg .ld-path { fill: none; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
+.ld-cover {
+  position: absolute; inset: 4px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  font: inherit; font-size: 13px; font-weight: 800; color: var(--text); cursor: pointer;
+  background: repeating-linear-gradient(135deg, #262a33 0 10px, #2c303a 10px 20px); border: 1px dashed #4a4e5a; border-radius: 8px;
+}
+.ld-cover small { font-size: 10px; font-weight: 600; color: var(--muted); }
+.ld-cover[hidden] { display: none; }
+
+.ld-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.ld-go {
+  padding: 7px 14px; font: inherit; font-size: 12px; font-weight: 800; border-radius: 9px; cursor: pointer;
+  color: #14151a; background: var(--accent); border: 1px solid var(--accent);
+}
+.ld-hide { margin-left: auto; }
+#ldView.made .ld-hide { display: none; }
+
+.ld-res { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.ld-res > div { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
+.ld-res i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.ld-res b { display: inline; margin: 0; }
+.ld-res span { color: var(--dim); }
+.ld-res em { font-style: normal; font-weight: 700; }
+.ld-res .hot em { color: var(--accent); }
+.ld-res .hot::after { content: "🎉"; }

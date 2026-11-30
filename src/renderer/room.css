@@ -201,8 +201,8 @@ body.rm-tags-on .rm-room:not([data-theme="hall"]) .rm-tag { opacity: 1; }
 .rm-rec b { color: var(--text); }
 
 /* 내 방 · 길드 */
-.rm-switch { display: flex; align-items: center; gap: 5px; margin: 4px 0 9px; }
-.rm-switch button { font: inherit; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; }
+.rm-switch { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 4px 0 9px; }
+.rm-switch button { flex: none; white-space: nowrap; font: inherit; font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--muted); cursor: pointer; }
 .rm-switch button.on { color: #14151a; background: var(--accent); border-color: var(--accent); }
 .rm-switch .c { margin-left: auto; font-size: 10.5px; color: var(--dim); }
 
