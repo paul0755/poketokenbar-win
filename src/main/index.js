@@ -1216,7 +1216,7 @@ function guildSnap() {
       const e = box.effOf(m, growthSpeed());
       const d = poke.describe(e, m.line, poke.look(m));
       const p = profile.build(box.withLv(m, growthSpeed()), e);
-      return { line: m.line, dexId: d.dexId, name: d.name, shiny: d.isShiny, stage: d.stage.key, level: p ? p.level : 1 };
+      return { line: m.line, dexId: d.dexId, name: m.nick || d.name, shiny: d.isShiny, stage: d.stage.key, level: p ? p.level : 1 }; // ✏️ 길드원 · 커플에게도 별명으로
     });
   return {
     trainer: save.trainerName || "",
@@ -2146,6 +2146,20 @@ async function shopSell(id) {
 }
 
 /** 몰에 올릴 내용 — 교환 코드와 같다. 변하지않는돌을 지녔으면 레벨용 성장량도. ✨ 강화 +N 도 실린다(몰 서버가 지킨다 — 0.20.0 부터) */
+/**
+ * ✏️ 별명 — 앞뒤 공백 · 줄바꿈 · 제어 문자 · 꺾쇠를 뺀 12자까지. 빈 값이면 지운다(nick "")
+ */
+const NICK_MAX = 12;
+function cleanNick(v) {
+  const s = String(v ?? "")
+    .normalize("NFC")
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff<>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if ([...s].length > NICK_MAX) return { ok: false, reason: `별명은 ${NICK_MAX}자까지입니다` };
+  return { ok: true, nick: s };
+}
+
 function monPayload(m) {
   const grown = box.effOf(m, growthSpeed());
   const lv = box.withLv(m, growthSpeed()).lvGrown;
@@ -3315,7 +3329,7 @@ function buy(itemId) {
     if (set && !set.includes(id)) note = " — 쓰는 기술이 넷이라 박스 › 기술 관리에서 바꿔 넣으세요(NEW)";
     const learned = profile.build(box.withLv(a, growthSpeed()), eff).pool.find((m) => m.id === id);
     const info = learned ? ` (${learned.type}${learned.power ? " · 위력 " + learned.power : " · 변화"}${pick.why.length ? " · " + pick.why.join(" · ") : ""})` : "";
-    msg = poke.describe(eff, a.line, poke.look(a)).name + "이(가) " + (learned ? learned.name : "새 기술") + "을(를) 배웠습니다" + info + note;
+    msg = (a.nick || poke.describe(eff, a.line, poke.look(a)).name) + "이(가) " + (learned ? learned.name : "새 기술") + "을(를) 배웠습니다" + info + note;
   } else if (itemId === "great-ball" || itemId === "ultra-ball") {
     const key = itemId === "great-ball" ? "great" : "ultra";
     save.balls = save.balls || { great: 0, ultra: 0 };
@@ -3547,7 +3561,9 @@ async function buildStats() {
       const r = poke.rarityOf(m.line);
       return {
         id: m.id,
-        name: d.name,
+        name: m.nick || d.name, // ✏️ 별명이 있으면 별명 — 방 · 체육관 · 몰 고르기 칸이 모두 이 이름을 쓴다
+        species: d.name, // 종 이름(별명과 상관없이)
+        nick: m.nick || null,
         stage: d.stage.label,
         stageKey: d.stage.key,
         single: Boolean(d.single), // 알이면 전설의 알 그림으로
@@ -3609,7 +3625,8 @@ async function buildStats() {
     // 렌더러에 Windows 경로를 넘기면 역슬래시를 직접 다뤄야 한다. 변환은 Node가 한다.
     stillUrl: still ? pathToFileURL(still).href : null,
     animUrl: anim ? pathToFileURL(anim).href : null,
-    petName: petMon.name,
+    petName: (act && act.nick) || petMon.name,
+    nick: (act && act.nick) || null, // ✏️ 키우는 아이의 별명 — 홈 · 트레이 · 알림
     petStillUrl: petStill ? pathToFileURL(petStill).href : null,
     petAnimUrl: petAnim ? pathToFileURL(petAnim).href : null,
     petLine: null, // 0.1.x 호환. 이제 petIds 를 쓴다
@@ -3705,7 +3722,7 @@ function applyTray(s) {
   const b = s.limits && s.limits.block;
   const q = s.limits && s.limits.codex;
   tray.setToolTip(
-    s.mon.name + " · " + s.mon.stage.label +
+    (s.nick ? s.nick + "(" + s.mon.name + ")" : s.mon.name) + " · " + s.mon.stage.label +
       (s.rarity ? "  " + "★".repeat(s.rarity.stars) : "") +
       (s.nature ? "  (" + s.nature.name + ")" : "") + "\n" +
       "오늘 " + fmt(s.usage.today) + " · 누적 " + fmt(s.usage.total) +
@@ -3831,7 +3848,7 @@ function sendNotifications(s) {
   if (!save.notifyEnabled || !Notification.isSupported()) return;
   const cur = {
     ...notify.snapshot({ ...s, bornAtRaw: s.activeId }),
-    name: s.mon.name,
+    name: s.nick ? s.nick + "(" + s.mon.name + ")" : s.mon.name, // ✏️ 별명(종)
     stageLabel: s.mon.stage.label,
     body: s.mon.progress.next
       ? s.mon.progress.next + "까지 " + fmt(s.mon.progress.remaining)
@@ -5928,6 +5945,26 @@ app.whenReady().then(async () => {
     writeSave();
     refresh(true);
     return { ok: true, fav: Boolean(m.fav) };
+  });
+  // ✏️ 별명 — 비우면 지운다. 몰에 올리면 따라가지 않는다(monPayload 에 없다)
+  ipcMain.handle("box-nick", (_e, a) => {
+    const m = box.find(save.box, a && a.id);
+    if (!m) return { ok: false, reason: "없는 아이" };
+    const d = poke.describe(box.effOf(m, growthSpeed()), m.line, poke.look(m));
+    if (d.stage.key === "egg") return { ok: false, reason: "알에는 별명을 지을 수 없습니다. 깨어나면 지어 주세요" };
+    const r = cleanNick(a && a.nick);
+    if (!r.ok) return r;
+    const before = m.nick || "";
+    if (r.nick === before) return { ok: true, nick: r.nick || null };
+    if (r.nick) m.nick = r.nick;
+    else delete m.nick;
+    writeSave();
+    refresh(true);
+    return {
+      ok: true,
+      nick: r.nick || null,
+      message: r.nick ? `✏️ ${d.name}의 별명을 "${r.nick}"(으)로 지었습니다` : `${before}의 별명을 지웠습니다 — 이제 ${d.name}`,
+    };
   });
   ipcMain.handle("release", (_e, id) => {
     const m = box.find(save.box, id);

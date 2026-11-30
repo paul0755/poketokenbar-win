@@ -93,7 +93,8 @@ function fighter(mon, grown, level = null) {
   const ab = (slots[mon.ability ?? 0] || slots[0] || {}).id || 0;
   return {
     id: mon.id,
-    name: d.name,
+    name: mon.nick || d.name, // ✏️ 내 아이는 별명으로 — "가랏, 번개돌이!"
+    nick: mon.nick || null, // 있으면 메가진화해도 이름은 그대로(mega.evolve)
     dexId: p.dexId, // 변신하면 상대 모습을 그린다
     shiny: d.isShiny,
     level: level || p.level,
@@ -1084,9 +1085,9 @@ function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
     turns: turn,
     // hp 는 시작할 때 체력 — 이어서 싸우면 가득이 아니다
     fighters: F.map((f, i) => ({
-      id: f.id, name: names0[i], level: f.level, maxHp: f.maxHp, hp: hp0[i],
+      id: f.id, name: names0[i], nick: f.nick || null, level: f.level, maxHp: f.maxHp, hp: hp0[i],
       ability: AB.name(ab0[i]) || null, // ✨ 나올 때 특성
-      mega: f.mega ? { key: f.mega, id: f.megaId, name: f.name, pre: Boolean(f.megaPre), shiny: Boolean(f.shiny) } : null, // 💎 메가진화했나
+      mega: f.mega ? { key: f.mega, id: f.megaId, name: f.megaName || f.name, pre: Boolean(f.megaPre), shiny: Boolean(f.shiny) } : null, // 💎 메가진화했나
     })),
     // 끝났을 때 상태. 야생은 이걸 들고 다음 결투·포획으로 간다
     end: F.map((f) => ({ hp: f.hp, max: f.maxHp, status: f.status })),

@@ -63,7 +63,8 @@ function evolve(f, form) {
   f.preName = f.name;
   f.types = [...form.types];
   f.stats = { ...st, hp: f.stats.hp };
-  f.name = form.name;
+  f.megaName = form.name;
+  if (!f.nick) f.name = form.name; // ✏️ 별명이 있으면 별명 그대로 — 원작처럼
   f.mega = form.key;
   f.megaId = form.id;
   if (form.ability) f.ab = form.ability;

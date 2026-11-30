@@ -204,7 +204,7 @@
   const onlyCho = (s) => /^[ㄱ-ㅎ]+$/.test(s);
   /** 띄어 쓴 낱말이 모두 맞아야 고른다 — "★ 피카" 는 이로치 피카츄 */
   function matches(m, q) {
-    const name = String(m.name || "").toLowerCase();
+    const name = `${m.name || ""} ${m.species || ""}`.toLowerCase(); // ✏️ 별명 · 종 이름 둘 다
     const extra = [
       m.shiny ? "★ 이로치 shiny" : "",
       m.legend ? "전설 legend" : "",
@@ -228,7 +228,7 @@
     const all = (s.box || []).filter((m) => m.stageKey !== "egg");
     const q = $("mlFind").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const list = q.length ? all.filter((m) => matches(m, q)) : all;
-    $("mlPick").innerHTML = list.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}${m.shiny ? " ★" : ""} · ${m.profile ? "Lv." + m.profile.level : ""} · ${"★".repeat(m.stars)}</option>`).join("");
+    $("mlPick").innerHTML = list.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}${m.nick && m.species ? ` (${esc(m.species)})` : ""}${m.shiny ? " ★" : ""} · ${m.profile ? "Lv." + m.profile.level : ""} · ${"★".repeat(m.stars)}</option>`).join("");
     if (list.some((m) => m.id === keep)) $("mlPick").value = keep;
     const n = $("mlFindN");
     n.textContent = q.length ? (list.length ? `${list.length} / ${all.length}마리` : "찾는 아이가 없습니다") : `${all.length}마리`;
@@ -241,7 +241,7 @@
   function hint() {
     const m = last && (last.box || []).find((x) => x.id === $("mlPick").value);
     if (!m) return void ($("mlHint").textContent = $("mlFind").value.trim() ? "찾는 아이가 없습니다 — 검색어를 바꿔 보세요." : "올릴 수 있는 아이가 없습니다.");
-    const same = market ? market.sales.filter((x) => x.name === m.name) : [];
+    const same = market ? market.sales.filter((x) => x.name === (m.species || m.name)) : []; // 거래 기록은 종 이름
     const avg = same.length ? Math.round(same.reduce((a, x) => a + x.price, 0) / same.length) : null;
     const suggest = avg || Math.max(5, (m.sellPrice || 1) * 4);
     if (!$("mlPrice").value || $("mlPrice").dataset.auto === "1") { $("mlPrice").value = suggest; $("mlPrice").dataset.auto = "1"; }

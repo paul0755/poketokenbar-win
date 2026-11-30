@@ -160,7 +160,8 @@ function renderHome(s) {
   $("pic").innerHTML = s.animUrl || s.stillUrl
     ? `<img src="${s.animUrl || s.stillUrl}" alt="">`
     : window.eggSvg(70, mon.single, mon.egg);
-  $("monName").textContent = mon.name;
+  $("monName").textContent = s.nick || mon.name;
+  $("monName").title = s.nick ? `${mon.name}의 별명 — 박스 › 상세에서 바꿉니다` : "";
 
   const b = [];
   if (mon.attr) b.push(`<span class="badge attr a-${mon.attr}">${mon.attr}</span>`); // 🦖 디지몬 속성
@@ -521,7 +522,7 @@ function renderBox(s) {
         <div class="bx ${m.active ? "act" : ""} ${m.fav ? "fv" : ""} ${pinRank(m.id) < 1e9 ? "pn" : ""}" data-id="${m.id}">
           <div class="pic"><button class="pin ${pinRank(m.id) < 1e9 ? "on" : ""}" data-pin="${m.id}" title="${pinRank(m.id) < 1e9 ? "고정 풀기" : "맨 위에 고정 — 정렬과 상관없이 박스 맨 위에 둡니다"}">📌</button><button class="fav ${m.fav ? "on" : ""}" data-fav="${m.id}" title="${m.fav ? "즐겨찾기 풀기" : "즐겨찾기 — 위쪽에 모으고, 놓아주기 · 팔기를 막습니다"}">${m.fav ? "♥" : "♡"}</button>${m.mega && m.mega.perm && m.mega.petUrl ? `<img class="mega" src="${m.mega.petUrl}" alt="">` : m.url ? `<img src="${m.url}" alt="">` : window.eggSvg(50, m.single, m.egg)}</div>
           <div class="info" title="눌러서 상세 보기">
-            <div class="nm">${m.name}${m.shiny ? " ★" : ""}${tags}</div>
+            <div class="nm">${m.nick ? `${escH(m.nick)}<span class="sp">${m.species}</span>` : m.name}${m.shiny ? " ★" : ""}${tags}</div>
             <div class="sub">${lv}${m.stars ? "★".repeat(m.stars) + " " : ""}${m.stage}${m.nature ? " · " + m.nature : ""}</div>
             <div class="sub">${goal}</div>
             <div class="track"><i style="width:${Math.round((m.ratio || 0) * 100)}%"></i></div>
@@ -535,6 +536,7 @@ function renderBox(s) {
         ${openProfile === m.id ? profileHtml(p, m, s.berries, s.stones, s.shades) : ""}`;
     })
     .join("");
+  nickRefocus();
 }
 
 /** 을/를 — 💎 메가스톤 이름(…나이트를 · 유성의 조각을) */
@@ -629,6 +631,55 @@ function enhanceHtml(m, p, inline = null) {
  * 개체값은 따로 적는다. 능력치가 낮은 게 레벨 탓인지 개체 탓인지
  * 구분이 안 되면 "개체값"을 보여주는 의미가 없다.
  */
+/** ✏️ 별명 칸 — 상세 맨 위. 쓰다 만 글은 nickDraft 에 두어 박스가 다시 그려져도 남는다 */
+const escH = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let nickDraft = null; // { id, value, start, end } — 고치는 중인 별명
+function nickHtml(m) {
+  const val = nickDraft && nickDraft.id === m.id ? nickDraft.value : m.nick || "";
+  return `<div class="nick">
+        <span class="k">✏️ 별명</span>
+        <input data-nickin="${m.id}" maxlength="12" value="${escH(val)}" placeholder="${escH(m.species || m.name)} — 12자까지" spellcheck="false" />
+        <button data-nicksave="${m.id}">짓기</button>${m.nick ? `<button data-nickclear="${m.id}" title="별명을 지우고 종 이름으로">지우기</button>` : ""}
+      </div>`;
+}
+async function saveNick(id, value) {
+  const r = await window.ptb.boxNick(id, value);
+  if (!r || !r.ok) return void toast((r && r.reason) || "별명을 짓지 못했습니다", "bad");
+  nickDraft = null;
+  if (r.message) toast(r.message);
+  // 새 갱신은 박스 그림을 다 받은 뒤에 온다(1~3초) — 그 사이 옛 이름이 다시 보이지 않게 여기서 먼저 고친다
+  const row = lastStats && (lastStats.box || []).find((x) => x.id === id);
+  if (row) { row.nick = r.nick || null; row.name = r.nick || row.species || row.name; }
+  if (lastStats && lastStats.activeId === id) { lastStats.nick = r.nick || null; $("monName").textContent = r.nick || lastStats.mon.name; }
+  if (lastStats) renderBox(lastStats);
+}
+/** 박스를 다시 그린 뒤 — 별명을 쓰던 중이면 칸과 커서를 되살린다(갱신이 30초마다 박스를 새로 그린다) */
+function nickRefocus() {
+  if (!nickDraft || !nickDraft.focus) return;
+  const inp = $("boxList").querySelector(`input[data-nickin="${nickDraft.id}"]`);
+  if (!inp) return;
+  inp.focus();
+  try { inp.setSelectionRange(nickDraft.start, nickDraft.end); } catch {}
+}
+$("boxList").addEventListener("input", (e) => {
+  const inp = e.target.closest("input[data-nickin]");
+  if (inp) nickDraft = { id: inp.dataset.nickin, value: inp.value, start: inp.selectionStart, end: inp.selectionEnd, focus: true };
+});
+$("boxList").addEventListener("keyup", (e) => {
+  const inp = e.target.closest("input[data-nickin]");
+  if (inp && nickDraft && nickDraft.id === inp.dataset.nickin) { nickDraft.start = inp.selectionStart; nickDraft.end = inp.selectionEnd; }
+});
+$("boxList").addEventListener("keydown", (e) => {
+  const inp = e.target.closest("input[data-nickin]");
+  if (!inp || e.isComposing) return; // 한글 조합 중인 Enter 는 글자를 마치는 것
+  if (e.key === "Enter") { e.preventDefault(); saveNick(inp.dataset.nickin, inp.value); }
+  if (e.key === "Escape") { nickDraft = null; if (lastStats) renderBox(lastStats); }
+});
+$("boxList").addEventListener("focusout", (e) => {
+  const inp = e.target.closest && e.target.closest("input[data-nickin]");
+  if (inp && nickDraft && nickDraft.id === inp.dataset.nickin) nickDraft.focus = false;
+});
+
 function profileHtml(p, m = {}, bag = [], stones = 0, shades = 0) {
   if (!p) return '<div class="prof"><div class="meta">이 종의 상세 정보가 없습니다.</div></div>';
 
@@ -735,6 +786,7 @@ function profileHtml(p, m = {}, bag = [], stones = 0, shades = 0) {
 
   return `
     <div class="prof">
+      ${nickHtml(m)}
       <div class="hd">
         <span class="lv">Lv.${p.level}</span>
         ${types}
@@ -770,12 +822,22 @@ $("boxList").addEventListener("click", async (e) => {
   if (info) {
     const id = info.closest(".bx").dataset.id;
     openProfile = openProfile === id ? null : id;
+    nickDraft = null; // 쓰다 만 별명은 접으면 버린다
     if (lastStats) renderBox(lastStats);
     return;
   }
 
   const pn = e.target.closest("button[data-pin]");
   if (pn) return togglePin(pn.dataset.pin);
+
+  // ✏️ 별명
+  const ns = e.target.closest("button[data-nicksave]");
+  if (ns) {
+    const inp = $("boxList").querySelector(`input[data-nickin="${ns.dataset.nicksave}"]`);
+    return saveNick(ns.dataset.nicksave, inp ? inp.value : "");
+  }
+  const nc = e.target.closest("button[data-nickclear]");
+  if (nc) return saveNick(nc.dataset.nickclear, "");
 
   const fv = e.target.closest("button[data-fav]");
   if (fv) {

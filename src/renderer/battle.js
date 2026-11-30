@@ -611,7 +611,7 @@
             setMega($("body" + SIDE[ev.side]).querySelector("img"), ev.side, cur[ev.side]);
             // 이름 상자도 메가 이름으로 — "친구의 핫삼" → "친구의 메가핫삼"
             const f = cur[ev.side];
-            $("side" + SIDE[ev.side]).querySelector(".nm").textContent = (f.label || f.name).replace(f.name, ev.mega.name);
+            if (!f.nick) $("side" + SIDE[ev.side]).querySelector(".nm").textContent = (f.label || f.name).replace(f.name, ev.mega.name); // ✏️ 별명은 그대로
           }
           if (ev.transform && ev.side >= 0 && cur) {
             // 변신 — 상대의 모습을 빌린다. 내 쪽이면 상대의 뒷모습, 상대 쪽이면 내 앞모습
