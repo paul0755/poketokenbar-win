@@ -199,14 +199,14 @@ export function cleanSnap(m) {
 }
 
 /** 지갑 열쇠가 맞으면 그 지갑의 정보, 아니면 null */
-async function walletOf(env, snap, walletKey) {
+export async function walletOf(env, snap, walletKey) {
   if (!snap.walletId || typeof walletKey !== "string") return null;
   const r = await walletCall(env, snap.walletId, "view", { key: walletKey });
   return r.ok ? r : null;
 }
 
 /** 코인 꾸미기 중 산 것만 남긴다(wv: walletOf 결과) */
-function checkDeco(snap, wv) {
+export function checkDeco(snap, wv) {
   const owned = (wv && wv.deco) || [];
   snap.furni = snap.furni.filter((id) => !DECO_ITEMS.has(id) || owned.includes(id));
   if (DECO_THEMES.has(snap.theme) && !owned.includes(snap.theme)) snap.theme = "cabin";

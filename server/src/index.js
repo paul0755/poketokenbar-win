@@ -15,11 +15,14 @@
  *   GET /guilds               목록에 올린 길드 (directory.js)
  *   GET /guilds/rank?week=…   길드 랭킹 — 그 주와 지난주 (directory.js)
  *   /wallet/…                 코인 지갑 · 전설의 조각 (wallet.js)
+ *   /couple/…                 💞 커플 — 두 사람만 보는 방 · 친선 결투 (couple.js)
  */
 import { guildRoute } from "./guild.js";
 import { walletRoute } from "./wallet.js";
 import { directoryCall } from "./directory.js";
+import { coupleRoute } from "./couple.js";
 export { Guild } from "./guild.js";
+export { Couple } from "./couple.js";
 export { Directory } from "./directory.js";
 export { Wallet } from "./wallet.js";
 const PROTOCOL = 1;
@@ -45,6 +48,8 @@ export default {
     }
     const g = /^\/guild(?:\/([A-HJ-NP-Z2-9]{8}))?(?:\/(join|update|leave|kick|disband|listing|market(?:\/(?:list|buy|cancel))?|hall\/(?:donate|theme|mark)|raid\/(?:start|hit)))?$/.exec(url.pathname);
     if (g) return guildRoute(request, env, g[1], g[2]);
+    const c = /^\/couple(?:\/([A-HJ-NP-Z2-9]{8}))?(?:\/(accept|view|update|leave))?$/.exec(url.pathname);
+    if (c) return coupleRoute(request, env, c[1], c[2]);
     const w = /^\/wallet(?:\/(w[0-9a-f]{12}))?(?:\/(checkin|exchange|sell|buy|candy|redeem|swap))?$/.exec(url.pathname);
     if (w) return walletRoute(request, env, w[1], w[2]);
     const m = /^\/room\/(\d{6})$/.exec(url.pathname);

@@ -1188,6 +1188,7 @@ function titleCtx() {
     grads: (save.graduated || []).length,
     wins: ((save.friendRecord || {}).w || 0) + bx.reduce((a, m) => a + ((m.record || {}).w || 0), 0),
     weekTop: (save.weekTop || []).length,
+    couple: coupleLive() ? coupleDays(save.couple.since) : 0, // 💞 맺은 지 며칠째(헤어지면 0 — 칭호도 지운다)
     shiny: bx.filter((m) => m.shiny && !isEggMon(m)).length,
     legend: bx.filter((m) => !isEggMon(m) && (poke.LINES[m.line] || {}).legendary).length,
     mega: world.isDigimon ? 0 : bx.filter((m) => mega.stoneForm(m.hold)).length,
@@ -1610,6 +1611,179 @@ async function hallMark(mark) {
 async function guildBattle(memberId) {
   const theirs = guildCache && guildCache.members.get(memberId);
   if (!theirs) return { ok: false, reason: "이 길드원은 아직 대표 포켓몬을 올리지 않았습니다" };
+  const mine = guildTeamCode();
+  if (!mine) return { ok: false, reason: "방에 둘 포켓몬이 없습니다(알은 싸울 수 없습니다)" };
+  return friendBattle(theirs, { team: mine });
+}
+
+/* ---------------- 💞 커플 (server/src/couple.js) ----------------
+   두 사람이 짝을 맺고 서로의 방을 구경하고 친선 결투를 한다. 길드와 따로라 다른 길드에 있어도 된다.
+   한 사람은 커플 하나만. 서버에는 길드와 같은 방 사진(guildSnap)만 올리고 토큰 합계는 보내지 않는다.
+   헤어진 사람은 COUPLE_COOL_MS 동안 새 커플을 맺지 못한다(풀린 쪽은 바로 맺을 수 있다).
+   헤어지면 💞 칭호는 지운다 — 다른 칭호와 달리 커플일 때만의 것. */
+
+const coupleCall = (path, body) => serverCall("/couple" + path, body);
+const COUPLE_COOL_MS = 24 * 3_600_000;
+const COUPLE_CODE = /^[A-HJ-NP-Z2-9]{8}$/;
+const COUPLE_TITLES = ["couple", "couple100", "couple365"];
+let coupleCache = null; // { team } — 상대 대표 팀 코드
+let couplePushed = { body: "", at: 0 };
+
+/** 맺은 날을 1일째로 센다(내 PC 날짜 기준) */
+function coupleDays(since) {
+  if (!since) return 0;
+  const d0 = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  return Math.round((d0(Date.now()) - d0(since)) / 86_400_000) + 1;
+}
+const coupleLive = () => Boolean(save.couple && !save.couple.gone);
+const coupleCoolLeft = () => Math.max(0, (save.coupleCool || 0) - Date.now());
+
+/** 화면에 넘길 커플 상태 — 갱신 값(s.couple)에 실린다 */
+function coupleState() {
+  const c = save.couple;
+  if (!c) return { none: true, cool: coupleCoolLeft() };
+  return { code: c.code, waiting: !c.since, since: c.since || null, days: coupleDays(c.since), partner: c.partner || "", gone: c.gone || null, created: c.created || null };
+}
+
+/** 커플에 올릴 방 사진 — 길드와 같은 것에서 토큰 합계 · 레이드 후보만 뺀다(서버도 지운다) */
+const coupleSnap = () => ({ ...guildSnap(), usage: null, bench: [] });
+/** 코인 꾸미기가 방에 있으면 지갑 열쇠를 같이 — 서버가 산 것인지 본다(열쇠는 저장하지 않는다) */
+const coupleWalletKey = (snap) => (save.wallet && save.wallet.key && (room.isCoin(snap.theme) || snap.furni.some(room.isCoin)) ? { walletKey: save.wallet.key } : {});
+
+function coupleCheck(trainer) {
+  if (world.isDigimon) return "커플은 포켓몬 세계에서만 맺을 수 있습니다";
+  if (!onlineCfg().enabled) return "설정 › 온라인 기능을 켜야 쓸 수 있습니다";
+  if (coupleLive()) return "이미 커플이 있습니다. 헤어진 뒤에 새로 맺을 수 있습니다";
+  const cool = coupleCoolLeft();
+  if (cool) return `헤어진 지 하루가 지나야 새 커플을 맺을 수 있습니다 (${Math.ceil(cool / 3_600_000)}시간 남음)`;
+  if (trainer) setTrainer(trainer);
+  if (!save.trainerName) return "상대에게 보일 이름을 넣어 주세요";
+  return null;
+}
+
+/** 💞 칭호를 지운다 — 달고 있었으면 뗀다 */
+function coupleTitlesDrop() {
+  for (const id of COUPLE_TITLES) if (save.titles) delete save.titles[id];
+  if (COUPLE_TITLES.includes(save.title)) save.title = null;
+}
+
+/** 열쇠가 더는 안 맞는다 — 상대가 헤어졌거나 초대가 지났다. 화면이 알려 주고 지운다 */
+function coupleGone(r) {
+  const c = save.couple;
+  if (!c || c.gone || ![403, 404, 410].includes(r.status)) return false;
+  c.gone = c.since ? "상대가 커플을 풀었습니다" : "초대 코드가 지나 사라졌습니다";
+  coupleTitlesDrop();
+  writeSave();
+  refresh(true);
+  return true;
+}
+
+async function coupleCreate({ trainer } = {}) {
+  if (save.couple && save.couple.gone) save.couple = null; // 풀린 채 남은 지난 커플(확인 전)은 치운다
+  const why = coupleCheck(trainer);
+  if (why) return { ok: false, reason: why };
+  const snap = coupleSnap();
+  const r = await coupleCall("", { member: snap, ...coupleWalletKey(snap) });
+  if (!r.ok) return r;
+  save.couple = { code: r.code, memberId: r.memberId, key: r.key, created: r.created || Date.now(), since: null, partner: "" };
+  couplePushed = { body: JSON.stringify(snap), at: Date.now() };
+  writeSave();
+  refresh(true);
+  return { ok: true, code: r.code, message: "💞 코드를 만들었습니다. 상대에게 보내 주세요" };
+}
+
+async function coupleAccept({ code, trainer } = {}) {
+  const c = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/^CPL/, "");
+  if (!COUPLE_CODE.test(c)) return { ok: false, reason: "코드가 맞지 않습니다 (CPL-ABCD2345)" };
+  if (save.couple && save.couple.gone) save.couple = null;
+  const why = coupleCheck(trainer);
+  if (why) return { ok: false, reason: why };
+  const snap = coupleSnap();
+  const r = await coupleCall(`/${c}/accept`, { member: snap, ...coupleWalletKey(snap) });
+  if (!r.ok) return r;
+  save.couple = { code: c, memberId: r.memberId, key: r.key, created: Date.now(), since: r.since, partner: String(r.partner || "").slice(0, 16) };
+  couplePushed = { body: JSON.stringify(snap), at: Date.now() };
+  titleView(); // 💞 칭호
+  writeSave();
+  refresh(true);
+  return { ok: true, message: `💞 ${save.couple.partner || "상대"}님과 커플이 되었습니다!` };
+}
+
+/** 바뀐 게 있으면 올린다 — 1분에 한 번까지 */
+async function couplePush(force = false) {
+  if (world.isDigimon || !coupleLive() || !onlineCfg().enabled || !save.trainerName) return;
+  const c = save.couple;
+  const snap = coupleSnap();
+  const body = JSON.stringify(snap);
+  if (!force && (body === couplePushed.body || Date.now() - couplePushed.at < 60_000)) return;
+  couplePushed = { body, at: Date.now() };
+  const r = await coupleCall(`/${c.code}/update`, { memberId: c.memberId, key: c.key, member: snap, ...coupleWalletKey(snap) });
+  if (!r.ok) {
+    if (r.status === 429) couplePushed.body = "";
+    coupleGone(r);
+  }
+  return r;
+}
+
+async function coupleView() {
+  const c = save.couple;
+  if (!c) return { ok: false, none: true, ...coupleState() };
+  if (c.gone) return { ok: false, gone: c.gone, reason: c.gone };
+  await couplePush().catch(() => {});
+  const r = await coupleCall(`/${c.code}/view`, { memberId: c.memberId, key: c.key });
+  if (!r.ok) {
+    if (coupleGone(r)) return { ok: false, gone: save.couple.gone, reason: save.couple.gone };
+    return r;
+  }
+  const other = r.members.find((m) => !m.me);
+  const mine = r.members.find((m) => m.me);
+  // 기다리던 초대를 상대가 받아 주었다
+  let fresh = false;
+  if (r.since && !c.since) { c.since = r.since; fresh = true; }
+  if (other && other.snap.trainer && other.snap.trainer !== c.partner) { c.partner = other.snap.trainer; fresh = true; }
+  const tv = titleView();
+  if (fresh || tv.fresh.length) { writeSave(); refresh(true); }
+
+  const url = async (dexId, shiny, kind) => {
+    const p = await poke.spriteWithFallback({ dexId, isShiny: shiny }, CACHE, kind).catch(() => null);
+    return p ? pathToFileURL(p).href : null;
+  };
+  const side = async (m) => {
+    if (!m) return null;
+    const s = m.snap || {};
+    const mons = await Promise.all((s.mons || []).map(async (x, i) => ({
+      id: m.id + ":" + i, dexId: x.dexId, name: x.name, shiny: x.shiny, stageKey: x.stage, profile: { level: x.level },
+      url: await url(x.dexId, x.shiny, "still"), animUrl: await url(x.dexId, x.shiny, "anim"),
+    })));
+    return {
+      id: m.id, me: m.me, trainer: s.trainer, title: s.title || "", updated: m.updated, canBattle: Boolean(s.team) && !m.me,
+      room: { theme: s.theme, furni: s.furni || [], statue: s.statue || null, pos: s.pos || {}, mons, dex: s.dex || { seen: 0, total: 0 }, wins: s.wins || 0, graduated: s.graduated || 0, lastGrad: s.lastGrad || "", weekTop: s.weekTop || 0, badges: s.badges || 0, champ: s.champ || 0 },
+    };
+  };
+  coupleCache = { team: (other && other.snap.team) || "" };
+  return { ok: true, ...coupleState(), fresh: fresh && Boolean(other), titleFresh: tv.fresh.filter((id) => COUPLE_TITLES.includes(id)), me: await side(mine), other: await side(other) };
+}
+
+async function coupleLeave() {
+  const c = save.couple;
+  if (!c) return { ok: true };
+  const was = Boolean(c.since) && !c.gone;
+  if (!c.gone) {
+    const r = await coupleCall(`/${c.code}/leave`, { memberId: c.memberId, key: c.key });
+    if (!r.ok && ![403, 404, 410].includes(r.status)) return r;
+    if (was) save.coupleCool = Date.now() + COUPLE_COOL_MS; // 헤어진 쪽만 하루 기다린다
+  }
+  coupleTitlesDrop();
+  save.couple = null;
+  coupleCache = null;
+  writeSave();
+  refresh(true);
+  return { ok: true, message: c.gone ? "확인했습니다" : was ? "커플을 풀었습니다" : "초대를 취소했습니다" };
+}
+
+async function coupleBattle() {
+  const theirs = coupleCache && coupleCache.team;
+  if (!theirs) return { ok: false, reason: "상대가 아직 대표 포켓몬을 올리지 않았습니다" };
   const mine = guildTeamCode();
   if (!mine) return { ok: false, reason: "방에 둘 포켓몬이 없습니다(알은 싸울 수 없습니다)" };
   return friendBattle(theirs, { team: mine });
@@ -2726,6 +2900,13 @@ let save = {
    * 내보내졌거나 길드가 없어졌으면 gone 에 이유가 남는다(화면이 알려 주고 지운다).
    */
   guild: null,
+  /**
+   * 💞 커플. { code, memberId, key, created, since, partner } — since 는 상대가 받아 준 때(그 전에는 기다리는 중).
+   * 상대가 헤어졌거나 초대가 지났으면 gone 에 이유가 남는다(화면이 알려 주고 지운다)
+   */
+  couple: null,
+  /** 이때까지 새 커플을 맺지 못한다 — 내가 헤어진 뒤 하루 */
+  coupleCool: 0,
   /** 길드 순위에 내 토큰 합계(이번 주·오늘)를 공개하나. 끄면 순위에 "비공개"로 나온다 */
   guildShare: true,
   /** 코인 지갑 { id, key } — 잔액은 서버에 있다(server/src/wallet.js). 열쇠를 잃으면 지갑도 잃는다 */
@@ -3463,6 +3644,7 @@ async function buildStats() {
     mega: megaView(),
     room: roomState(),
     guild: save.guild ? { code: save.guild.code, name: save.guild.name, leader: Boolean(save.guild.leader), memberId: save.guild.memberId, gone: save.guild.gone || null, share: save.guildShare !== false } : null,
+    couple: world.isDigimon ? null : coupleState(), // 💞 커플 — 방 탭 💞 칸
     burning: burning.status(new Date(), burn),
     online: onlineCfg(),
     checkin: { done: save.checkinDay === dayKey(new Date()) }, // 홈의 🗓 출석 버튼
@@ -3693,6 +3875,7 @@ async function refresh(force = false) {
     s.scannedAt = Date.now();
     lastStats = s;
     guildPush().catch((e) => console.error("[guild]", e.message)); // 방이 바뀌었으면 길드에도 올린다
+    couplePush().catch((e) => console.error("[couple]", e.message)); // 💞 커플에게도
     sendNotifications(s);
     if (s.burning) notifyBurning(s.burning);
     push(win, s);
@@ -5692,6 +5875,11 @@ app.whenReady().then(async () => {
   ipcMain.handle("market-buy", (_e, id) => marketBuy(String(id || "")));
   ipcMain.handle("market-cancel", (_e, id) => marketCancel(String(id || "")));
   ipcMain.handle("guild-battle", (_e, id) => guildBattle(String(id || "")));
+  ipcMain.handle("couple-create", (_e, a) => coupleCreate(a || {}));
+  ipcMain.handle("couple-accept", (_e, a) => coupleAccept(a || {}));
+  ipcMain.handle("couple-view", () => coupleView());
+  ipcMain.handle("couple-leave", () => coupleLeave());
+  ipcMain.handle("couple-battle", () => coupleBattle());
   ipcMain.handle("raid-attack", (_e, id) => raidAttack(id));
   ipcMain.handle("raid-next", (_e, id) => raidNext(id));
   ipcMain.handle("raid-view", () => raidView());

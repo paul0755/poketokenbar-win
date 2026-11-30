@@ -1,0 +1,30 @@
+/* 💞 커플 — couple.js. 방 탭 위의 바꾸기 단추는 room.css 의 .rm-switch, 상자 · 입력은 길드(.gd-box · .gd-in)를 같이 쓴다 */
+.cp-cool { margin-top: 7px; font-size: 10.5px; color: var(--orange); }
+.cp-wait .cp-row { align-items: center; }
+.cp-wait .gd-code { font-size: 13px; padding: 5px 10px; }
+.cp-left { flex: 1; font-size: 10.5px; color: var(--muted); }
+
+.cp-head {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 2px 0 8px; padding: 10px 8px;
+  border-radius: 11px; border: 1px solid #5a2d44; background: linear-gradient(135deg, #2a1c25, #1c1e25 60%, #251c2a);
+}
+.cp-head .pair { display: flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; font-size: 14px; font-weight: 800; }
+.cp-head .pair span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-head .pair i { font-style: normal; font-size: 18px; flex: none; animation: cp-beat 1.6s ease-in-out infinite; }
+@keyframes cp-beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.22); } 30% { transform: scale(1); } 45% { transform: scale(1.12); } }
+.cp-head .days { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; justify-content: center; }
+.cp-head .days b { font-size: 13px; color: #ff8fc0; }
+.cp-head .days span { font-size: 10.5px; color: var(--muted); }
+
+.cp-seg { display: flex; gap: 4px; margin-bottom: 6px; }
+.cp-seg button {
+  font: inherit; font-size: 11px; font-weight: 700; padding: 4px 11px; border-radius: 8px; cursor: pointer;
+  color: var(--muted); background: var(--card); border: 1px solid var(--line);
+}
+.cp-seg button.on { color: #14151a; background: #ff8fc0; border-color: #ff8fc0; }
+
+.cp-acts { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.cp-acts .sp { flex: 1; }
+.cp-acts .ld-go:disabled { opacity: 0.45; cursor: default; }
+#cpView .mini2.del:hover { color: var(--red); border-color: var(--red); }
+.cp-note { margin-top: 6px; font-size: 10.5px; color: var(--dim); line-height: 1.5; }

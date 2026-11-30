@@ -35,6 +35,10 @@ const DEFS = [
   { id: "weektop5", icon: "💸", name: "토큰 재벌", n: "weekTop", at: 5, desc: "길드 주간 1위 5번" },
   { id: "tok1e8", icon: "🔥", name: "1억 토큰 클럽", n: "tokens", at: 1e8, desc: "누적 토큰 1억" },
   { id: "tok1e9", icon: "🌋", name: "10억 토큰 클럽", n: "tokens", at: 1e9, desc: "누적 토큰 10억" },
+  // 💞 커플 — 커플일 때만. 헤어지면 지운다(index.js coupleTitlesDrop)
+  { id: "couple", icon: "💞", name: "커플", n: "couple", at: 1, desc: "💞 커플 맺기" },
+  { id: "couple100", icon: "💍", name: "100일", n: "couple", at: 100, desc: "💞 커플 100일" },
+  { id: "couple365", icon: "💒", name: "1주년", n: "couple", at: 365, desc: "💞 커플 365일" },
 ];
 const BY_ID = new Map(DEFS.map((d) => [d.id, d]));
 const ID_RE = /^[a-z0-9]{1,16}$/;

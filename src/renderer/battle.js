@@ -385,9 +385,12 @@
    * 길드원과 결투 — 방 탭의 길드 화면이 부른다(guild.js). 결과는 메인이 끝까지 계산하고
    * 여기서 온라인 탭으로 넘어와 재생만 한다(Lv.50, 보상 없음).
    */
-  window.ptbGuildBattle = async (memberId) => {
+  window.ptbGuildBattle = (memberId) => playFriendly(() => window.ptb.guildBattle(memberId), "🏰 길드원과 결투");
+  /** 💞 커플 상대와 결투 — 방 탭의 커플 화면이 부른다(couple.js). 길드원 결투와 같다 */
+  window.ptbCoupleBattle = () => playFriendly(() => window.ptb.coupleBattle(), "💞 커플 결투");
+  async function playFriendly(get, title) {
     if (playing) return { ok: false, reason: "이미 결투 중입니다" };
-    const r = await window.ptb.guildBattle(memberId);
+    const r = await get();
     if (!r || !r.ok) return r || { ok: false };
     setTab("battle");
     setView("battle");
@@ -395,13 +398,13 @@
     fast = false;
     liveUi();
     try {
-      await play(r, { title: "🏰 길드원과 결투", skip: true });
+      await play(r, { title, skip: true });
     } finally {
       playing = false;
       liveUi();
     }
     return { ok: true };
-  };
+  }
 
   /* ---------------- 재생 ---------------- */
 

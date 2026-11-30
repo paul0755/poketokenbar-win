@@ -172,6 +172,8 @@
     $("rmMineView").hidden = v !== "mine";
     $("gdView").hidden = v !== "guild";
     $("gdListView").hidden = v !== "list";
+    $("cpView").hidden = v !== "couple";
+    if (v === "couple" && window.ptbCoupleShow) window.ptbCoupleShow(true);
     $("rmSwitch").querySelector(".c").hidden = v !== "mine"; // "포켓몬을 누르면 깡충"은 내 방 이야기
     if (v === "guild") show(true);
     if (v === "list") loadList();

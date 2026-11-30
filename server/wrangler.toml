@@ -21,6 +21,10 @@ class_name = "Wallet"
 name = "DIRECTORY"
 class_name = "Directory"
 
+[[durable_objects.bindings]]
+name = "COUPLES"
+class_name = "Couple"
+
 # 무료 요금제는 SQLite 저장소를 쓰는 Durable Object 만 된다. Room 은 저장하지 않지만 형식은 맞춘다
 [[migrations]]
 tag = "v1"
@@ -40,3 +44,8 @@ new_sqlite_classes = ["Wallet"]
 [[migrations]]
 tag = "v4"
 new_sqlite_classes = ["Directory"]
+
+# 💞 커플 — 두 사람의 방 사진을 저장한다
+[[migrations]]
+tag = "v5"
+new_sqlite_classes = ["Couple"]
