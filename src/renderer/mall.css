@@ -57,6 +57,11 @@
 .ml-card .t.t-ghost{background:#6b5a9b}.ml-card .t.t-dragon{background:#5a5ac4}.ml-card .t.t-dark{background:#5a4a44}
 .ml-card .t.t-steel{background:#8f9fb0;color:#14151a}.ml-card .t.t-fairy{background:#e79cd6;color:#14151a}
 
+.ml-find { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.ml-find input { flex: 1; min-width: 0; padding: 6px 8px; font: inherit; font-size: 11px; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 8px; user-select: text; }
+.ml-find input:focus { outline: none; border-color: var(--accent); }
+.ml-find span { flex: none; font-size: 10.5px; color: var(--dim); white-space: nowrap; }
+.ml-find span.none { color: var(--orange, #f0a050); }
 .ml-put { display: flex; gap: 6px; }
 .ml-put select { flex: 1; min-width: 0; padding: 6px 7px; font: inherit; font-size: 11px; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 8px; }
 .ml-put input { width: 80px; padding: 6px 7px; font: inherit; font-size: 11px; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 8px; user-select: text; }

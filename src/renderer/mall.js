@@ -197,20 +197,50 @@
     renderPick();
   }
 
+  /* ---------------- 올릴 아이 찾기 — 이름 · 초성 · 도감 번호 · ★ 이로치 · 전설 ---------------- */
+  const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+  /** 피카츄 → ㅍㅋㅊ. 한글 음절이 아닌 글자는 그대로 둔다 */
+  const chosung = (s) => [...s].map((c) => { const k = c.charCodeAt(0) - 0xac00; return k >= 0 && k < 11172 ? CHO[Math.floor(k / 588)] : c; }).join("");
+  const onlyCho = (s) => /^[ㄱ-ㅎ]+$/.test(s);
+  /** 띄어 쓴 낱말이 모두 맞아야 고른다 — "★ 피카" 는 이로치 피카츄 */
+  function matches(m, q) {
+    const name = String(m.name || "").toLowerCase();
+    const extra = [
+      m.shiny ? "★ 이로치 shiny" : "",
+      m.legend ? "전설 legend" : "",
+      m.fav ? "♥ 즐겨찾기 fav" : "",
+      m.rarity || "", m.stage || "", m.nature || "",
+    ].join(" ").toLowerCase();
+    return q.every((w) => {
+      if (w === "★" || w === "*") return m.shiny;
+      if (/^(#|no\.?)?\d+$/.test(w)) return m.dex === Number(w.replace(/\D/g, "")); // 숫자는 도감 번호 — 1 이 150 · 133 에 걸리지 않게
+      if (/^lv\.?\d+$/.test(w)) return Boolean(m.profile) && m.profile.level === Number(w.replace(/\D/g, "")); // 레벨도 딱 맞게
+      if (onlyCho(w)) return chosung(name).includes(w);
+      return name.includes(w) || extra.includes(w);
+    });
+  }
+
   /** 올리기 — 고를 아이와 참고 가격(상점 판매가 · 같은 종의 최근 거래가) */
   function renderPick() {
     const s = last;
     if (!s) return;
     const keep = $("mlPick").value;
-    const list = (s.box || []).filter((m) => m.stageKey !== "egg");
+    const all = (s.box || []).filter((m) => m.stageKey !== "egg");
+    const q = $("mlFind").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const list = q.length ? all.filter((m) => matches(m, q)) : all;
     $("mlPick").innerHTML = list.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}${m.shiny ? " ★" : ""} · ${m.profile ? "Lv." + m.profile.level : ""} · ${"★".repeat(m.stars)}</option>`).join("");
     if (list.some((m) => m.id === keep)) $("mlPick").value = keep;
+    const n = $("mlFindN");
+    n.textContent = q.length ? (list.length ? `${list.length} / ${all.length}마리` : "찾는 아이가 없습니다") : `${all.length}마리`;
+    n.classList.toggle("none", Boolean(q.length && !list.length));
+    $("mlPut").disabled = !list.length;
+    if ($("mlPick").value !== keep) $("mlPrice").dataset.auto = "1"; // 고른 아이가 바뀌면 참고 가격도 다시
     hint();
   }
 
   function hint() {
     const m = last && (last.box || []).find((x) => x.id === $("mlPick").value);
-    if (!m) return void ($("mlHint").textContent = "올릴 수 있는 아이가 없습니다.");
+    if (!m) return void ($("mlHint").textContent = $("mlFind").value.trim() ? "찾는 아이가 없습니다 — 검색어를 바꿔 보세요." : "올릴 수 있는 아이가 없습니다.");
     const same = market ? market.sales.filter((x) => x.name === m.name) : [];
     const avg = same.length ? Math.round(same.reduce((a, x) => a + x.price, 0) / same.length) : null;
     const suggest = avg || Math.max(5, (m.sellPrice || 1) * 4);
@@ -219,6 +249,8 @@
   }
 
   $("mlPick").addEventListener("change", () => { $("mlPrice").dataset.auto = "1"; hint(); });
+  $("mlFind").addEventListener("input", renderPick);
+  $("mlFind").addEventListener("keydown", (e) => { if (e.key === "Escape" && $("mlFind").value) { $("mlFind").value = ""; renderPick(); } });
   $("mlPrice").addEventListener("input", () => { $("mlPrice").dataset.auto = "0"; hint(); });
   $("mlRefresh").onclick = () => loadMarket();
 
