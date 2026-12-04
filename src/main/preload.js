@@ -62,6 +62,7 @@ contextBridge.exposeInMainWorld("ptb", {
 
   statueImage: (dexId, shiny) => ipcRenderer.invoke("statue-image", dexId, shiny), // 💞 커플 가구는 이로치 그림도
   roomSet: (patch) => ipcRenderer.invoke("room-set", patch),
+  avatarSet: (patch) => ipcRenderer.invoke("avatar-set", patch), // 🧑 아바타
   // 길드
   guildCreate: (a) => ipcRenderer.invoke("guild-create", a),
   guildJoin: (a) => ipcRenderer.invoke("guild-join", a),

@@ -27,6 +27,7 @@ const wild = require("./wild");
 const friend = require("./friend");
 const raidbattle = require("./raidbattle");
 const room = require("./room");
+const avatar = require("./avatar"); // 🧑 트레이너 아바타 — 부품 번호
 const titles = require("./titles"); // 🎖️ 칭호
 const HALL = require("./hall.json"); // 길드 홀 꾸미기 카탈로그 — 서버와 같은 파일
 const burning = require("./burning");
@@ -1235,6 +1236,7 @@ function guildSnap() {
     usage: save.guildShare !== false && guildUsage ? guildUsage : null,
     weekTop: (save.weekTop || []).length,
     mate: mateArt(), // 💞 커플 액자 · 커플티에 그릴 상대 대표(종 · 이로치)와 커플티에 찍는 상대 애칭
+    av: avatar.shown(avatar.normalize(save), avatarCtx()), // 🧑 아바타 부품 번호(꺼 두었으면 null)
     badges: (save.badges || []).length, // 체육관 배지 수 — 길드원 목록 · 방의 배지 진열장
     champ: (save.champion || {}).clears || 0, // 챔피언 횟수
     walletId: (save.wallet && save.wallet.id) || "", // 길드 주간 코인 보상을 넣을 곳
@@ -1526,7 +1528,7 @@ async function guildView() {
       updated: m.updated,
       canBattle: Boolean(s.team) && m.id !== g.memberId,
       usage: s.usage || null, // 공개를 끈 사람은 null
-      room: { theme: s.theme, furni: s.furni || [], statue: s.statue || null, pos: s.pos || {}, mons, dex: s.dex || { seen: 0, total: 0 }, wins: s.wins || 0, graduated: s.graduated || 0, lastGrad: s.lastGrad || "", weekTop: s.weekTop || 0, badges: s.badges || 0, champ: s.champ || 0, mate: s.mate || null, who: s.trainer || "" }, // 💞 커플 가구의 상대 대표 · 커플티 이름
+      room: { theme: s.theme, furni: s.furni || [], statue: s.statue || null, pos: s.pos || {}, mons, dex: s.dex || { seen: 0, total: 0 }, wins: s.wins || 0, graduated: s.graduated || 0, lastGrad: s.lastGrad || "", weekTop: s.weekTop || 0, badges: s.badges || 0, champ: s.champ || 0, mate: s.mate || null, who: s.trainer || "", av: avatar.clean(s.av) }, // 💞 커플 가구의 상대 대표 · 커플티 이름 · 🧑 아바타
     };
   }));
   // 공동 목표 — 이번 주(내 PC 의 월요일)와, 끝난 주 중 가장 최근 것. 이룬 주는 한 번 알린다
@@ -1662,6 +1664,16 @@ function coupleNick(nick) {
   refresh(true);
   couplePush(true).catch(() => {});
   return { ok: true, nick: n, message: n ? `👕 커플티에 "${n}" 을(를) 찍었습니다` : "👕 커플티에 상대 이름을 찍습니다" };
+}
+/** 🧑 아바타 보상 부품을 가졌나 볼 때 쓰는 것 — 커플티(커플 22일째) · 챔피언 · 배지 · 졸업 · 칭호 */
+const avatarCtx = () => ({ couple: coupleGot().includes("ctee"), champ: (save.champion || {}).clears || 0, badges: (save.badges || []).length, grad: (save.graduated || []).length, titles: save.titles || {} });
+/** 🧑 아바타 바꾸기 — patch: { 부품: 번호 … } · { on } · { tag } */
+function avatarSet(patch) {
+  const r = avatar.set(save, patch, avatarCtx());
+  if (!r.ok) return r;
+  writeSave();
+  refresh(true);
+  return { ok: true };
 }
 /** 💞 받은 커플 가구 id — 맺은 지 며칠째로 정한다. 커플이 아니면 없다 */
 const coupleGot = () => (!world.isDigimon && coupleLive() && save.couple.since ? room.COUPLE_FURNI.filter((f) => coupleDays(save.couple.since) >= f.days).map((f) => f.id) : []);
@@ -1799,7 +1811,7 @@ async function coupleView() {
     })));
     return {
       id: m.id, me: m.me, trainer: s.trainer, title: s.title || "", updated: m.updated, canBattle: Boolean(s.team) && !m.me,
-      room: { theme: s.theme, furni: s.furni || [], statue: s.statue || null, pos: s.pos || {}, mons, dex: s.dex || { seen: 0, total: 0 }, wins: s.wins || 0, graduated: s.graduated || 0, lastGrad: s.lastGrad || "", weekTop: s.weekTop || 0, badges: s.badges || 0, champ: s.champ || 0, mate, who: s.trainer || "" },
+      room: { theme: s.theme, furni: s.furni || [], statue: s.statue || null, pos: s.pos || {}, mons, dex: s.dex || { seen: 0, total: 0 }, wins: s.wins || 0, graduated: s.graduated || 0, lastGrad: s.lastGrad || "", weekTop: s.weekTop || 0, badges: s.badges || 0, champ: s.champ || 0, mate, who: s.trainer || "", av: avatar.clean(s.av) },
     };
   };
   coupleCache = { team: (other && other.snap.team) || "" };
@@ -2400,6 +2412,8 @@ function roomState() {
     weekTop: (save.weekTop || []).length, // 길드 주간 1위 메달
     badges: (save.badges || []).length, // 🏟️ 체육관 배지 진열장 — 배지는 차례로 따니 개수만 알면 어느 배지인지 안다
     champ: (save.champion || {}).clears || 0, // 🏆 챔피언이 된 횟수 — 진열장 위 트로피
+    // 🧑 아바타 — 고른 번호(on 포함), 고르는 화면 목록, 방에 서는 모습(못 가진 보상 부품은 기본으로)
+    avatar: (() => { const a = avatar.normalize(save), ctx = avatarCtx(); return { ...a, parts: avatar.parts(ctx), shown: avatar.shown(a, ctx) }; })(),
   };
 }
 
@@ -3616,6 +3630,7 @@ async function buildStats() {
   // 프로필이 없던 시절의 개체를 채운다 (한 번만 걸린다)
   if (box.backfill(save.box)) writeSave();
   if (room.normalize(save)) writeSave(); // 미니룸이 없던 세이브
+  avatar.normalize(save); // 🧑 아바타가 없던 세이브는 기본 모습
 
   // 늘어난 토큰은 키우는 아이에게만 적립된다.
   const burn = burnCfg();
@@ -6012,6 +6027,7 @@ app.whenReady().then(async () => {
   ipcMain.handle("room-grads", () => roomGrads());
   ipcMain.handle("statue-image", (_e, dexId, shiny) => statueImage(dexId, shiny));
   ipcMain.handle("room-set", (_e, patch) => roomSet(patch || {}));
+  ipcMain.handle("avatar-set", (_e, patch) => avatarSet(patch || {}));
   ipcMain.handle("set-moves", (_e, id, ids) => setMoves(id, ids));
   ipcMain.handle("forget-move", (_e, id, moveId) => forgetMove(id, moveId));
   ipcMain.handle("restore-moves", (_e, id) => restoreMoves(id));

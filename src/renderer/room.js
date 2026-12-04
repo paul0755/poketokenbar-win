@@ -1891,6 +1891,9 @@
       release(Rm);
     }
     syncActors(Rm, d.mons || []);
+    const ms = d.mons || [];
+    Rm.repId = ((d.rep && ms.find((m) => m.dexId === d.rep.dexId)) || ms[0] || {}).id || null; // 🧑 아바타를 따라다니는 대표
+    if (d.kind !== "hall") syncAvatar(Rm, d.av || null, d.who || "");
   }
 
   /* ================= 길드 홀 =================
@@ -2561,18 +2564,19 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const nightish = (Rm) => Rm.scene && Rm.scene.per === "night";
 
-  function hPct(a) { return a.h * 1.6; } // 방은 16:10 — 너비 1% 는 높이 1.6%
+  function hPct(a) { return a.h * 1.6 * (a.lie ? 0.75 : 1); } // 🧑 누운 아바타는 그림이 32×24 // 방은 16:10 — 너비 1% 는 높이 1.6%
 
   function place(a) {
     a.el.style.left = a.x + "%";
     // GIF 아래쪽에 빈칸이 있어서 발이 닿도록 조금 내린다
-    a.el.style.top = a.y - hPct(a) * 0.92 + "%";
+    a.el.style.top = a.y - hPct(a) * (a.lie ? 0.55 : 0.92) + "%"; // 🧑 누운 아바타는 이불 위로 내린다
     a.el.style.zIndex = a.z != null ? a.z : Math.round(a.y * 2 * 10); // y% × 2 = 그림 좌표
     a.body.classList.toggle("r", a.face < 0);
     a.el.classList.toggle("tagup", a.y > 88); // 바닥 끝에 서면 이름표를 머리 위로 — 아래로는 잘린다
   }
 
   function say(a, text, ms = 1800, cls = "") {
+    if (a.av && /[♥♪✨]/.test(text)) a.mood = 2.2; // 🧑 웃는 얼굴로
     a.bub.textContent = text;
     a.bub.className = "rm-bub on " + cls;
     clearTimeout(a.bubT);
@@ -2612,13 +2616,55 @@
 
   function syncActors(Rm, want) {
     const keep = new Set(want.map((m) => m.id));
-    for (const [id, a] of Rm.actors) if (!keep.has(id)) { a.el.remove(); Rm.actors.delete(id); }
+    for (const [id, a] of Rm.actors) if (!keep.has(id) && !a.av) { a.el.remove(); Rm.actors.delete(id); }
     for (const m of want) {
       const a = Rm.actors.get(m.id) || makeActor(Rm, m);
       Rm.actors.set(m.id, a);
       dress(a, m);
     }
     Rm.el.querySelector(".rm-empty").hidden = want.length > 0;
+  }
+
+  /* ---- 🧑 트레이너 아바타 — 포켓몬처럼 걸어 다니는 배우 하나(id "__av"). 그림은 avatar.js 가 부품 번호로 그린다 ----
+     걷는 쪽에 따라 앞 · 옆 · 뒷모습, 하트를 받으면 웃고, 벤치 · 벽난로에선 앉고, 침대에선 눕는다(바닥에선 자지 않는다).
+     포켓몬을 쓰다듬으러 가고(pet), 대표 포켓몬은 가끔 뒤를 따라다닌다(follow). */
+  const AV_SKIP = new Set(["plant", "cushion", "beanbag", "pond", "healer"]); // 사람은 화분을 먹거나 빈백에서 자지 않는다
+  function syncAvatar(Rm, av, who) {
+    let a = Rm.actors.get("__av");
+    if (!av || !window.ptbAvatar) {
+      if (a) { a.el.remove(); Rm.actors.delete("__av"); }
+      return;
+    }
+    if (!a) {
+      a = makeActor(Rm, { id: "__av" });
+      a.av = true;
+      a.el.classList.add("rm-trainer");
+      Rm.actors.set("__av", a);
+    }
+    const k = JSON.stringify(av);
+    if (a.avKey !== k) { a.avKey = k; a.frames = window.ptbAvatar.frames(av); a.src = ""; }
+    const S = window.ptbAvatar.SIZE;
+    a.h = S[av.z] || S[1]; a.small = false; a.types = [];
+    a.el.style.setProperty("--h", a.h);
+    a.tag.textContent = `🧑 ${who || "트레이너"}`;
+    avFrame(a);
+    place(a);
+  }
+  /** 지금 모습 — 걸으면 가는 쪽(앞 · 옆 · 뒤)으로 다리를 0.18초마다 번갈아, 앉으면 앉은 그림, 침대에선 누운 그림 */
+  function avFrame(a) {
+    const F = a.frames, happy = (a.mood || 0) > 0;
+    let src;
+    a.lie = a.state === "sleep";
+    if (a.lie) src = F.sleep;
+    else if (a.state === "sit") src = happy ? F.sitHappy : F.sit;
+    else if (a.state === "walk") src = F[a.dir || "front"][1 + (Math.floor((a.ft || 0) / 0.18) % 2)];
+    else src = happy ? F.happy : F.front[0];
+    if (a.src !== src) { a.src = src; a.img.src = src; }
+  }
+  /** 🧑 쓰다듬을 포켓몬 — 서 있거나 걷는 아이 중 하나. 고르면 그 자리에서 기다리게 한다 */
+  function petTarget(Rm) {
+    const list = [...Rm.actors.values()].filter((b) => !b.av && !b.at && (b.state === "idle" || b.state === "walk"));
+    return list.length ? list[Math.floor(Math.random() * list.length)] : null;
   }
 
   /** 자리가 사라졌으면(가구를 치웠으면) 하던 일을 그만둔다 */
@@ -2665,7 +2711,14 @@
     if (free("cbench")) opts.push(["cbench", 0.9]);
     if (free("cbench2")) opts.push(["cbench2", busyAt(Rm, "cbench") ? 2.2 : 0.9]); // 한쪽에 누가 앉아 있으면 옆자리로 잘 간다
     if (sp.carch) opts.push(["carch", 0.7]);
-    if (!(Rm.scene && Rm.scene.hall)) opts.push(["sleep", nightish(Rm) ? 3.5 : 0.25]);
+    const bedFree = on.has("bed") && !busyAt(Rm, "bed");
+    if (!(Rm.scene && Rm.scene.hall) && (!a.av || bedFree)) opts.push(["sleep", nightish(Rm) ? 3.5 : 0.25]); // 🧑 사람은 침대에서만
+    if (a.av) {
+      for (let i = opts.length - 1; i >= 0; i--) if (AV_SKIP.has(opts[i][0])) opts.splice(i, 1);
+      if (petTarget(Rm)) opts.push(["pet", 2]);
+    }
+    const tr = Rm.actors.get("__av");
+    if (tr && a.id === Rm.repId && tr.state !== "sleep" && tr.state !== "sit") opts.push(["follow", 3]); // 대표는 트레이너를 따라간다
     let r = Math.random() * opts.reduce((n, o) => n + o[1], 0);
     const pick = opts.find((o) => (r -= o[1]) <= 0)[0];
 
@@ -2676,6 +2729,15 @@
       walkTo(a, x, y);
     }
     else if (pick === "idle") { a.state = "idle"; a.t = rand(1.5, 4); }
+    else if (pick === "follow") { a.state = "follow"; a.t = rand(8, 16); a.goal = null; }
+    else if (pick === "pet") {
+      const b = petTarget(Rm);
+      if (!b) { a.state = "idle"; a.t = rand(1, 2); return; }
+      b.state = "idle"; b.goal = null; b.t = 9; b.cool = Math.max(b.cool, 12); a.cool = Math.max(a.cool, 12); // 기다려 — 마주치기(meet)가 가로채지 않게
+      const side = a.x < b.x ? -1 : 1;
+      walkTo(a, Math.max(WALK.x0, Math.min(WALK.x1, b.x + side * 6.5)), b.y, "pet");
+      a.petId = b.id;
+    }
     else if (pick === "sleep") {
       if (on.has("bed") && !busyAt(Rm, "bed")) walkTo(a, spotsOf(Rm).bed.x - 3, spotsOf(Rm).bed.walkY || WALK.y0 + 1, "bed");
       else { a.state = "sleep"; a.t = rand(6, 12); a.el.classList.add("sleep"); say(a, "Z z", 0, "z"); }
@@ -2694,6 +2756,17 @@
     if (!goal) { a.state = "idle"; a.t = rand(1, 3.5); return; }
     a.at = goal;
     const S = spotsOf(a.R);
+    if (goal === "pet") {
+      const b = a.R.actors.get(a.petId);
+      a.state = "idle"; a.t = rand(1, 2);
+      if (b && !b.at && Math.abs(b.x - a.x) < 12 && Math.abs(b.y - a.y) < 6) {
+        a.state = "watch"; a.t = rand(2.4, 3.2); a.face = b.x < a.x ? 1 : -1;
+        b.state = "idle"; b.goal = null; b.t = rand(2.6, 3.6); b.face = a.x < b.x ? 1 : -1;
+        say(a, "쓰담쓰담", 2400); say(b, "♥", 2400, "heart"); a.mood = 3;
+        b.el.classList.remove("jump"); void b.el.offsetWidth; b.el.classList.add("jump");
+      }
+      return;
+    }
     if (goal === "plant") { a.state = "eat"; a.t = rand(3, 5); a.face = S.plant.face; say(a, "냠냠", 2600); }
     else if (goal === "cushion") { a.state = "sit"; a.t = rand(6, 12); a.x = S.cushion.x; a.y = S.cushion.y; a.z = S.cushion.z || 1910; a.el.classList.add("sit"); }
     else if (goal === "tv") { a.state = "watch"; a.t = rand(5, 9); a.face = 1; say(a, "♪", 2000); }
@@ -2733,6 +2806,11 @@
       a.el.classList.add("sit");
       const mate = [...a.R.actors.values()].find((b) => b !== a && b.at === s.pair);
       if (mate) { say(a, "♥", 2200, "heart"); say(mate, "♥", 2200, "heart"); mate.t = Math.max(mate.t, rand(5, 8)); }
+      else if (a.av) {
+        // 🧑 트레이너가 앉으면 대표 포켓몬이 옆자리로 온다
+        const rep = a.R.actors.get(a.R.repId), p = (a.R.scene.spots || {})[s.pair];
+        if (rep && p && !busyAt(a.R, s.pair) && rep.state !== "sleep" && rep.state !== "sit") { rep.el.classList.remove("sit", "sleep", "dance", "heal"); walkTo(rep, p.x, p.y, s.pair); a.t = Math.max(a.t, 10); }
+      }
     } else if (goal === "carch") {
       a.state = "watch"; a.t = rand(2.5, 4); say(a, "♥", 1800, "heart");
     } else if (goal === "healer") {
@@ -2759,9 +2837,25 @@
       const d = Math.hypot(dx, dy);
       const v = 7 * dt; // 초당 방 너비의 7%
       if (Math.abs(dx) > 0.3) a.face = dx < 0 ? 1 : -1;
+      if (a.av) a.dir = Math.abs(dy) * 2 > Math.abs(dx) ? (dy < 0 ? "back" : "front") : "side"; // 🧑 가는 쪽 모습
       if (d <= v) { a.x = a.tx; a.y = a.ty; arrive(a); }
       else { a.x += (dx / d) * v; a.y += ((dy / d) * v) * 1.6; }
       a.body.classList.add("walking");
+    } else if (a.state === "follow") {
+      // 🧑 대표 포켓몬 — 트레이너 등 뒤 한 걸음(트레이너가 보는 쪽의 반대)
+      const tr = a.R.actors.get("__av");
+      a.t -= dt;
+      if (!tr || tr.state === "sleep" || tr.state === "sit" || a.t <= 0) { a.state = "idle"; a.t = rand(0.5, 1.5); a.body.classList.remove("walking"); }
+      else {
+        const gx = Math.max(WALK.x0, Math.min(WALK.x1, tr.x + 7 * tr.face)), gy = Math.max(WALK.y0, Math.min(WALK.y1, tr.y - 0.6));
+        const dx = gx - a.x, dy = (gy - a.y) / 1.6, d = Math.hypot(dx, dy), v = 8 * dt;
+        if (d > 0.8) {
+          if (Math.abs(dx) > 0.3) a.face = dx < 0 ? 1 : -1;
+          const k = Math.min(1, v / d);
+          a.x += dx * k; a.y += dy * k * 1.6;
+          a.body.classList.add("walking");
+        } else { a.face = tr.face; a.body.classList.remove("walking"); }
+      }
     } else {
       a.body.classList.remove("walking");
       a.t -= dt;
@@ -2777,6 +2871,7 @@
       }
     }
     a.cool -= dt;
+    if (a.av) { a.ft = (a.ft || 0) + dt; if (a.mood > 0) a.mood -= dt; avFrame(a); }
     place(a);
   }
 
@@ -2880,6 +2975,7 @@
     ].join("<br>");
 
     renderTitles(s.titles);
+    renderAvatar(R0.avatar);
 
     const pickable = (s.box || []).filter((m) => m.stageKey !== "egg");
     const inRoom = new Set(R0.mons);
@@ -2887,6 +2983,69 @@
     $("rmMons").innerHTML = pickable
       .map((m) => `<button data-mon="${m.id}" class="${inRoom.has(m.id) ? "on" : ""}" ${!inRoom.has(m.id) && R0.mons.length >= R0.max ? "disabled" : ""}>${m.url ? `<img src="${esc(m.url)}" alt="">` : ""}${esc(m.name)}</button>`)
       .join("") || '<span class="rm-rec">알만 있습니다. 부화하면 방에 둘 수 있습니다.</span>';
+  }
+
+  /** 🧑 아바타 고르기 — 걷는 미리보기 + 부품 · 색 · 키 줄. 🔒 는 보상으로 풀리는 것 */
+  const AV_ROWS = [
+    ["s", "피부", "pal"], ["h", "머리"], ["hc", "머리색", "pal"], ["e", "눈"], ["m", "입"],
+    ["t", "윗옷"], ["tc", "윗옷 색", "pal"], ["b", "아래옷"], ["bc", "아래옷 색", "pal"],
+    ["hat", "모자"], ["ac", "모자 색", "pal"], ["acc", "소품"], ["sh", "신발", "pal"], ["z", "키", "size"],
+  ];
+  const AV_FIXED_TOP = ["ctee", "cape", "goldcape"]; // 색이 정해진 윗옷
+  const AV_FIXED_HAT = ["badgecap", "grad", "crown", "raidcap"];
+  const AV_FULL = ["dress", "overall"]; // 아래옷까지 한 벌
+  let avNow = null; // 미리보기에 돌리는 모습(못 가진 보상 부품은 기본으로)
+  function renderAvatar(A) {
+    const box = $("avRows");
+    if (!A || !box || !window.ptbAvatar) return;
+    $("avOn").checked = Boolean(A.on);
+    $("avTag").checked = Boolean(A.tag);
+    document.body.classList.toggle("av-tag-on", Boolean(A.tag));
+    avNow = A.shown || A;
+    avPreview(true);
+    const P = window.ptbAvatar.PALETTE;
+    const id = (k) => (A.parts[k][A[k]] || {}).id;
+    box.innerHTML = AV_ROWS.map(([k, label, kind]) => {
+      if ((k === "b" || k === "bc") && AV_FULL.includes(id("t"))) return "";
+      if (k === "ac" && (A.hat === 0 || AV_FIXED_HAT.includes(id("hat")))) return "";
+      if (k === "tc" && AV_FIXED_TOP.includes(id("t"))) return "";
+      const items = kind === "pal"
+        ? P[k].map((col, i) => `<button class="av-sw${A[k] === i ? " on" : ""}" data-av-k="${k}" data-av-v="${i}" style="--c:${col}" title="${i + 1}"></button>`).join("")
+        : kind === "size"
+          ? A.parts.sizeNames[k].map((n, i) => `<button class="${A[k] === i ? "on" : ""}" data-av-k="${k}" data-av-v="${i}">${esc(n)}</button>`).join("")
+          : A.parts[k].map((p) => `<button class="${A[k] === p.i ? "on" : ""}${p.locked ? " lock" : ""}" data-av-k="${k}" data-av-v="${p.i}" ${p.locked ? `disabled title="${esc(p.how)}"` : ""}>${p.locked ? "🔒 " : ""}${esc(p.name)}</button>`).join("");
+      return `<div class="av-row"><span class="av-l">${label}</span><div class="av-it${kind === "pal" ? " sw" : ""}">${items}</div></div>`;
+    }).join("");
+    const lock = ["t", "hat", "acc"].flatMap((k) => A.parts[k].filter((p) => p.locked)).map((p) => `${p.name} — ${p.how}`);
+    $("avNote").textContent = `🧑 내 방 · 길드원이 보는 내 방 · 커플 상대의 화면에서 이 모습으로 걸어 다닙니다. 포켓몬을 쓰다듬고, 침대에서 자고, 대표 포켓몬이 가끔 뒤를 따라옵니다.${lock.length ? ` 🔒 ${lock.join(" · ")}` : ""}`;
+  }
+  /** 미리보기 — 앞 · 옆 · 뒤로 걷다가 웃는다. 아바타 탭이 보일 때만 돈다 */
+  const AV_SEQ = [
+    ...[1, 2, 1, 2, 1, 2].map((w) => ["front", w]), ...[1, 2, 1, 2, 1, 2].map((w) => ["side", w]),
+    ...[1, 2, 1, 2, 1, 2].map((w) => ["back", w]), ["front", 0], ["front", 0, "happy"], ["front", 0, "happy"], ["front", 0, "happy"], ["front", 0],
+  ];
+  let avStep = 0;
+  function avPreview(now) {
+    const pv = $("avPv");
+    if (!avNow || !pv || (!now && !pv.offsetParent)) return;
+    const [view, walk, face] = AV_SEQ[avStep % AV_SEQ.length];
+    const c = window.ptbAvatar.draw(avNow, walk, 5, { view, face });
+    if (pv.width !== c.width) { pv.width = c.width; pv.height = c.height; }
+    const g = pv.getContext("2d");
+    g.clearRect(0, 0, pv.width, pv.height);
+    g.drawImage(c, 0, 0);
+  }
+  setInterval(() => { avStep++; avPreview(false); }, 200);
+  /** 🎲 가진 부품 · 색에서 무작위로 — 키(z)는 그대로 */
+  function avRandom(A) {
+    const pick = (n) => Math.floor(Math.random() * n);
+    const patch = {};
+    for (const k of ["h", "t", "b", "hat", "acc", "e", "m"]) {
+      const ok = A.parts[k].filter((p) => !p.locked);
+      patch[k] = ok[pick(ok.length)].i;
+    }
+    for (const [k, n] of Object.entries(A.parts.colors)) patch[k] = pick(n);
+    return patch;
   }
 
   /** 코인 꾸미기 — 아직 안 산 것. 잔액은 서버 값이라 방 탭을 열 때 다시 받는다(roomCoins) */
@@ -2961,7 +3120,8 @@
       champ: R0.champ || 0,
       rep: R0.rep || null, // 💞 커플 액자 · 커플티 — 내 대표
       mate: R0.mate || null, // 💞 상대 대표(+ 커플티 애칭)
-      who: (s.friend && s.friend.trainer) || "", // 👕 커플티 — 내 이름
+      who: (s.friend && s.friend.trainer) || "", // 👕 커플티 — 내 이름 · 🧑 아바타 이름표
+      av: (R0.avatar && R0.avatar.shown) || null, // 🧑 방에 서는 내 아바타
       trainer: window.ptbTitled(s.titles && s.titles.on, (s.friend && s.friend.trainer) || "나"), // 🎖️ 단 칭호를 이름 앞에
     };
   }
@@ -2970,7 +3130,7 @@
   const PT_LS = "ptb.roomTab";
   let titlesOpen = false; // 못 얻은 칭호 펼침
   function ptab(name) {
-    if (!["deco", "mons", "titles", "rec"].includes(name)) name = "deco";
+    if (!["deco", "mons", "titles", "rec", "av"].includes(name)) name = "deco";
     for (const b of document.querySelectorAll("#rmPTabs button")) b.classList.toggle("on", b.dataset.pt === name);
     for (const el of document.querySelectorAll("#rmPanel .rm-pt")) el.hidden = el.dataset.pt !== name;
     if (name !== "deco" && $("rmRoom").classList.contains("edit")) setEdit(false); // 가구 옮기기는 꾸미기 탭에서만
@@ -3106,6 +3266,7 @@
       return done(await window.ptb.roomBuy(b.dataset.buyTheme ? { kind: "theme", id: b.dataset.buyTheme } : { kind: "furni", id: b.dataset.buyFurni }));
     }
     if (b.dataset.pt) return ptab(b.dataset.pt);
+    if (b.dataset.avK) return done(await window.ptb.avatarSet({ [b.dataset.avK]: Number(b.dataset.avV) }));
     if (b.id === "rmTitleMore") { titlesOpen = !titlesOpen; return renderTitles(last.titles); }
     if (b.dataset.title) {
       const off = last.titles && last.titles.on === b.dataset.title;
@@ -3120,6 +3281,10 @@
       return done(await window.ptb.roomSet({ mons: next }));
     }
   });
+
+  $("avOn").addEventListener("change", async (e) => done(await window.ptb.avatarSet({ on: e.target.checked })));
+  $("avTag").addEventListener("change", async (e) => done(await window.ptb.avatarSet({ tag: e.target.checked })));
+  $("avRnd").addEventListener("click", async () => { if (last && last.room && last.room.avatar) done(await window.ptb.avatarSet(avRandom(last.room.avatar))); });
 
   window.ptb.onStats(renderMine);
 })();

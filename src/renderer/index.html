@@ -978,6 +978,7 @@
         <button data-pt="mons">🐾 <span class="mw">포켓몬</span> <span class="n" id="rmMonsCount"></span></button>
         <button data-pt="titles">🎖️ 칭호 <span class="n" id="rmTitleN"></span></button>
         <button data-pt="rec">📜 기록</button>
+        <button data-pt="av">🧑 아바타</button>
       </div>
       <div class="rm-pt" data-pt="deco">
       <div class="rm-tools">
@@ -1010,6 +1011,18 @@
       <div class="rm-pt" data-pt="rec" hidden>
       <h5>키운 기록 — 사지 않아도 저절로 생긴다</h5>
       <div class="rm-rec" id="rmRec"></div>
+      </div>
+      <div class="rm-pt" data-pt="av" hidden>
+      <div class="av-ed">
+        <div class="av-pv">
+          <canvas id="avPv" title="걷는 모습 · 웃는 얼굴을 돌려 봅니다"></canvas>
+          <button class="av-rnd" id="avRnd" title="가진 부품 · 색에서 무작위로(키는 그대로)">🎲 무작위</button>
+          <label class="av-on"><input type="checkbox" id="avOn" /> 방에 두기</label>
+          <label class="av-on" title="내 화면에서만 — 마우스를 올리지 않아도 트레이너 이름표를 단다"><input type="checkbox" id="avTag" /> 이름표 늘 보이기</label>
+        </div>
+        <div class="av-rows" id="avRows"></div>
+      </div>
+      <div class="rm-coin-note" id="avNote"></div>
       </div>
     </div>
     </div>
@@ -1427,6 +1440,7 @@
 <script src="battle.js"></script>
 <script src="gymart.js"></script>
 <script src="gym.js"></script>
+<script src="avatar.js"></script>
 <script src="room.js"></script>
 <script src="guild.js"></script>
 <script src="boss.js"></script>

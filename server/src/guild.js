@@ -78,6 +78,7 @@ import { marketView, marketAction, returnListingsOf, listings } from "./market.j
 import { WALLET_ID, walletCall, DECO_ITEMS, DECO_THEMES } from "./wallet.js";
 import LINES from "../../src/main/lines.json" with { type: "json" };
 import HALL from "../../src/main/hall.json" with { type: "json" };
+import AVATAR from "../../src/main/avatar.json" with { type: "json" };
 import { directoryCall } from "./directory.js";
 import { raidView, raidAction, LINEUP } from "./raid.js";
 
@@ -195,9 +196,27 @@ export function cleanSnap(m) {
     badges: int(m.badges, 0, 8) ?? 0, // 체육관 배지 수 — 방의 배지 진열장 · 길드원 목록
     champ: int(m.champ, 0, 100000) ?? 0, // 챔피언 로드에서 챔피언이 된 횟수
     title: typeof m.title === "string" && TITLE_ID.test(m.title) ? m.title : "", // 🎖️ 칭호 번호 — 그림 · 이름은 앱의 titles.js 표
-    // 💞 커플 액자 · 커플티에 그릴 커플 상대의 대표 포켓몬 — 종 · 이로치만(이름은 오지 않는다)
-    mate: m.mate && typeof m.mate === "object" && int(m.mate.dexId, 1, 1100) != null ? { dexId: int(m.mate.dexId, 1, 1100), shiny: Boolean(m.mate.shiny), nick: str(m.mate.nick, 8) } : null, // 💞 커플티에 찍는 애칭
+    // 💞 커플 액자 · 커플티에 그릴 커플 상대의 대표 포켓몬(종 · 이로치)과 커플티에 찍는 애칭
+    mate: m.mate && typeof m.mate === "object" && int(m.mate.dexId, 1, 1100) != null ? { dexId: int(m.mate.dexId, 1, 1100), shiny: Boolean(m.mate.shiny), nick: str(m.mate.nick, 8) } : null,
+    av: cleanAvatar(m.av), // 🧑 트레이너 아바타 — 부품 번호만
   };
+}
+
+/** 🧑 아바타 부품 번호 — 앱의 src/main/avatar.js clean 과 같은 규칙. 없는 칸은 기본(옛 앱), 틀린 번호가 하나라도 있으면 통째로 뺀다 */
+const AV_SIZE = {
+  h: AVATAR.h.length, t: AVATAR.t.length, b: AVATAR.b.length, hat: AVATAR.hat.length,
+  acc: AVATAR.acc.length, e: AVATAR.e.length, m: AVATAR.m.length, ...AVATAR.colors, ...AVATAR.sizes,
+};
+function cleanAvatar(v) {
+  if (!v || typeof v !== "object") return null;
+  const o = {};
+  for (const [k, n] of Object.entries(AV_SIZE)) {
+    if (v[k] == null) { o[k] = AVATAR.default[k]; continue; }
+    const x = int(v[k], 0, n - 1);
+    if (x == null) return null;
+    o[k] = x;
+  }
+  return o;
 }
 
 /** 지갑 열쇠가 맞으면 그 지갑의 정보, 아니면 null */

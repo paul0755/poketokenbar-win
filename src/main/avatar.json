@@ -1,0 +1,74 @@
+{
+  "_": "🧑 트레이너 아바타 부품 — 그림은 src/renderer/avatar.js. 번호는 이 목록의 순서라 뒤에만 더한다(앞을 빼거나 바꾸면 남이 고른 모습이 바뀐다). 서버(server/src/guild.js)도 이 파일로 번호를 검사한다. 없는 칸은 default 로 채운다(옛 앱이 보낸 번호)",
+  "default": { "s": 0, "h": 0, "hc": 1, "t": 0, "tc": 4, "b": 0, "bc": 9, "hat": 0, "ac": 3, "sh": 1, "acc": 0, "e": 0, "m": 0, "z": 1 },
+  "colors": { "s": 4, "hc": 10, "tc": 12, "bc": 12, "ac": 12, "sh": 4 },
+  "sizes": { "z": 3 },
+  "sizeNames": { "z": ["작게", "보통", "크게"] },
+  "h": [
+    { "id": "short", "name": "짧은 머리" },
+    { "id": "spiky", "name": "삐죽 머리" },
+    { "id": "bob", "name": "단발" },
+    { "id": "long", "name": "긴 머리" },
+    { "id": "pony", "name": "포니테일" },
+    { "id": "buzz", "name": "까까머리" },
+    { "id": "twin", "name": "양갈래" },
+    { "id": "curly", "name": "곱슬머리" },
+    { "id": "bun", "name": "똥머리" },
+    { "id": "side", "name": "옆가르마" }
+  ],
+  "t": [
+    { "id": "tee", "name": "반팔 티" },
+    { "id": "hoodie", "name": "후드티" },
+    { "id": "jacket", "name": "재킷" },
+    { "id": "stripe", "name": "줄무늬 티" },
+    { "id": "dress", "name": "원피스" },
+    { "id": "ctee", "name": "커플티", "unlock": "couple", "how": "💞 커플 22일째부터(커플일 때만)" },
+    { "id": "cape", "name": "챔피언 망토", "unlock": "champ", "how": "🏆 챔피언을 한 번 이기면" },
+    { "id": "sweater", "name": "니트" },
+    { "id": "overall", "name": "멜빵바지" },
+    { "id": "labcoat", "name": "연구 가운" },
+    { "id": "goldcape", "name": "금빛 망토", "unlock": "title:weektop", "how": "👑 길드 주간 1위(토큰왕 칭호)" }
+  ],
+  "b": [
+    { "id": "pants", "name": "긴바지" },
+    { "id": "shorts", "name": "반바지" },
+    { "id": "skirt", "name": "치마" }
+  ],
+  "hat": [
+    { "id": "none", "name": "없음" },
+    { "id": "cap", "name": "야구 모자" },
+    { "id": "beanie", "name": "비니" },
+    { "id": "ribbon", "name": "리본" },
+    { "id": "badgecap", "name": "배지 모자", "unlock": "badge8", "how": "🏅 체육관 배지 8개" },
+    { "id": "grad", "name": "졸업 모자", "unlock": "grad10", "how": "🎓 졸업 10번" },
+    { "id": "crown", "name": "왕관", "unlock": "champ", "how": "🏆 챔피언을 한 번 이기면" },
+    { "id": "straw", "name": "밀짚모자" },
+    { "id": "catband", "name": "고양이 머리띠" },
+    { "id": "beret", "name": "베레모" },
+    { "id": "raidcap", "name": "레이드 모자", "unlock": "title:lasthit", "how": "🗡️ 레이드 보스 막타(막타 장인 칭호)" }
+  ],
+  "acc": [
+    { "id": "none", "name": "없음" },
+    { "id": "glasses", "name": "안경" },
+    { "id": "shades", "name": "선글라스" },
+    { "id": "backpack", "name": "가방" },
+    { "id": "scarf", "name": "목도리" },
+    { "id": "megaband", "name": "메가 팔찌", "unlock": "title:mega", "how": "💎 메가스톤을 지닌 아이(메가 진화자 칭호)" },
+    { "id": "starglass", "name": "반짝 안경", "unlock": "title:shiny1", "how": "✨ 색이 다른 아이(반짝반짝 칭호)" }
+  ],
+  "e": [
+    { "id": "dot", "name": "기본" },
+    { "id": "round", "name": "동글" },
+    { "id": "smile", "name": "웃는 눈" },
+    { "id": "sharp", "name": "또렷" },
+    { "id": "sleepy", "name": "졸린 눈" },
+    { "id": "lash", "name": "속눈썹" }
+  ],
+  "m": [
+    { "id": "small", "name": "작은 입" },
+    { "id": "grin", "name": "웃는 입" },
+    { "id": "open", "name": "벌린 입" },
+    { "id": "flat", "name": "무표정" },
+    { "id": "tongue", "name": "메롱" }
+  ]
+}

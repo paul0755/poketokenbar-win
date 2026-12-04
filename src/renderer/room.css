@@ -415,3 +415,24 @@ body.rm-tags-on .rm-room:not([data-theme="hall"]) .rm-tag { opacity: 1; }
 .rm-txt.sm.cup { color: #8a5a00; font-size: 1.5cqw; text-shadow: 0 1px 0 #fff6c2; } /* 🏆×N — 트로피가 셋을 넘으면 */
 /* 🎵 주크박스가 벽 장식 바로 아래에 서면 음표를 끈다(room.js hushJukebox) */
 .rm-coin.hush .cf-note { display: none; }
+
+/* 🧑 트레이너 아바타 — 방의 배우(room.js syncAvatar) · 고르는 탭(renderAvatar) */
+.rm-trainer .rm-tag { background: rgba(40, 70, 140, .9); }
+body.av-tag-on .rm-trainer .rm-tag { opacity: 1; } /* 이름표 늘 보이기 */
+.rm-trainer.sleep img { height: calc(var(--h, 12) * .75cqw); } /* 누운 그림은 32×24 — 칸 크기를 서 있을 때와 같게 */
+.av-rnd { padding: 3px 10px; font: inherit; font-size: 11px; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
+.av-rnd:hover { border-color: var(--accent); }
+.av-ed { display: flex; gap: 12px; margin-top: 10px; align-items: flex-start; }
+.av-pv { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
+.av-pv canvas { width: 96px; height: 128px; image-rendering: pixelated; }
+.av-on { font-size: 11px; color: var(--muted); cursor: pointer; display: flex; align-items: center; gap: 4px; }
+.av-rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.av-row { display: flex; align-items: center; gap: 6px; }
+.av-l { flex: none; width: 52px; font-size: 11px; color: var(--muted); }
+.av-it { display: flex; flex-wrap: wrap; gap: 4px; }
+.av-it button { padding: 3px 8px; font: inherit; font-size: 11px; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
+.av-it button.on { color: #14151a; background: var(--accent); border-color: var(--accent); font-weight: 700; }
+.av-it button.lock { opacity: .5; cursor: help; }
+.av-it.sw { gap: 3px; }
+.av-it .av-sw { width: 18px; height: 18px; padding: 0; border-radius: 50%; background: var(--c); border: 2px solid rgba(255, 255, 255, .15); }
+.av-it .av-sw.on { background: var(--c); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
