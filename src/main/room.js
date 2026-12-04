@@ -8,6 +8,9 @@
  *   코인 꾸미기       코인(🪙)으로만 사는 배경·가구(deco.json — 서버와 같은 파일). 산 것은
  *                     서버 지갑이 기억하고 여기(coin)는 그 목록을 받아 둔 것이다. 세이브를
  *                     고쳐 넣어도 길드 방에는 안 보인다(서버가 지갑과 맞춰 본다)
+ *   💞 커플 가구      사지 않는다. 커플 기념일(22 · 100 · 200 · 365일째)에 생긴다(deco.json couple).
+ *                     커플일 때만 — 헤어지면 💞 칭호처럼 없어진다. 가졌는지는 세이브가 아니라 커플 날짜로 본다
+ *                     (index.js coupleGot). 놓기/치우기(off) · 자리(pos)만 여기 남는다
  *   기록 장식         사지 않는다. 키운 기록이 쌓이면 저절로 생긴다
  *                     (도감 액자, 결투 배지 진열장, 졸업 트로피)
  *   포켓몬            박스에서 최대 MAX_MONS 마리를 고른다
@@ -73,6 +76,8 @@ const DECO = require("./deco.json");
 const COIN_THEMES = DECO.themes;
 const COIN_FURNI = DECO.furni;
 const isCoin = (id) => COIN_THEMES.some((d) => d.id === id) || COIN_FURNI.some((d) => d.id === id);
+const COUPLE_FURNI = DECO.couple || []; // 💞 커플 기념일 가구 — { id, name, icon, days, desc }
+const isCouple = (id) => COUPLE_FURNI.some((d) => d.id === id);
 
 const MAX_MONS = 5;
 
@@ -80,7 +85,7 @@ const MAX_MONS = 5;
 const fresh = () => ({ theme: HOME, themes: DIGI ? ["digital", "cabin"] : ["cabin"], owned: ["window"], coin: [], off: DIGI ? ["window"] : [], mons: null, pos: {}, tags: false, digital: DIGI || undefined });
 
 /** 옮길 수 있는 가구 — 바닥에 서는 사탕 가구와 코인 가구 전부(창문 · 러그 · 포스터는 벽지에 그려져 있다) */
-const MOVABLE = ["lamp", "bed", "aquarium", "tv", "desk", "shelf", "plant", "cushion", ...DECO.furni.map((d) => d.id)];
+const MOVABLE = ["lamp", "bed", "aquarium", "tv", "desk", "shelf", "plant", "cushion", ...DECO.furni.map((d) => d.id), ...COUPLE_FURNI.map((d) => d.id)];
 const okPos = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 320);
 
 /** 옛 세이브·깨진 값을 바로잡는다. 고친 게 있으면 true */
@@ -107,7 +112,8 @@ function normalize(save) {
   }
   r.owned = keep(r.owned, FURNI, ["window"]);
   r.coin = keep(r.coin, [...COIN_THEMES, ...COIN_FURNI], []);
-  r.off = keep(r.off, [...FURNI, ...COIN_FURNI], []).filter((id) => r.owned.includes(id) || r.coin.includes(id));
+  // 💞 커플 가구는 가졌는지를 여기서 모른다(커플 날짜) — 치운 표시는 그대로 둔다
+  r.off = keep(r.off, [...FURNI, ...COIN_FURNI, ...COUPLE_FURNI], []).filter((id) => r.owned.includes(id) || r.coin.includes(id) || isCouple(id));
   if (!r.themes.includes(r.theme) && !r.coin.includes(r.theme)) { r.theme = HOME; dirty = true; }
   if (r.mons != null && !Array.isArray(r.mons)) { r.mons = null; dirty = true; }
   const pos = r.pos && typeof r.pos === "object" && !Array.isArray(r.pos) ? r.pos : {};
@@ -131,4 +137,4 @@ function monsIn(save, isEgg) {
   return [...new Set(base)].filter(ok).slice(0, MAX_MONS);
 }
 
-module.exports = { THEMES, FURNI, COIN_THEMES, COIN_FURNI, isCoin, MOVABLE, okPos, MAX_MONS, fresh, normalize, monsIn };
+module.exports = { THEMES, FURNI, COIN_THEMES, COIN_FURNI, isCoin, COUPLE_FURNI, isCouple, MOVABLE, okPos, MAX_MONS, fresh, normalize, monsIn };

@@ -1234,6 +1234,7 @@ function guildSnap() {
     // 공개를 끈 사람은 아예 보내지 않는다 — 서버에도 남지 않는다
     usage: save.guildShare !== false && guildUsage ? guildUsage : null,
     weekTop: (save.weekTop || []).length,
+    mate: mateArt(), // 💞 커플 액자 · 커플티에 그릴 상대 대표(종 · 이로치)와 커플티에 찍는 상대 애칭
     badges: (save.badges || []).length, // 체육관 배지 수 — 길드원 목록 · 방의 배지 진열장
     champ: (save.champion || {}).clears || 0, // 챔피언 횟수
     walletId: (save.wallet && save.wallet.id) || "", // 길드 주간 코인 보상을 넣을 곳
@@ -1525,7 +1526,7 @@ async function guildView() {
       updated: m.updated,
       canBattle: Boolean(s.team) && m.id !== g.memberId,
       usage: s.usage || null, // 공개를 끈 사람은 null
-      room: { theme: s.theme, furni: s.furni || [], statue: s.statue || null, pos: s.pos || {}, mons, dex: s.dex || { seen: 0, total: 0 }, wins: s.wins || 0, graduated: s.graduated || 0, lastGrad: s.lastGrad || "", weekTop: s.weekTop || 0, badges: s.badges || 0, champ: s.champ || 0 },
+      room: { theme: s.theme, furni: s.furni || [], statue: s.statue || null, pos: s.pos || {}, mons, dex: s.dex || { seen: 0, total: 0 }, wins: s.wins || 0, graduated: s.graduated || 0, lastGrad: s.lastGrad || "", weekTop: s.weekTop || 0, badges: s.badges || 0, champ: s.champ || 0, mate: s.mate || null, who: s.trainer || "" }, // 💞 커플 가구의 상대 대표 · 커플티 이름
     };
   }));
   // 공동 목표 — 이번 주(내 PC 의 월요일)와, 끝난 주 중 가장 최근 것. 이룬 주는 한 번 알린다
@@ -1620,7 +1621,9 @@ async function guildBattle(memberId) {
    두 사람이 짝을 맺고 서로의 방을 구경하고 친선 결투를 한다. 길드와 따로라 다른 길드에 있어도 된다.
    한 사람은 커플 하나만. 서버에는 길드와 같은 방 사진(guildSnap)만 올리고 토큰 합계는 보내지 않는다.
    헤어진 사람은 COUPLE_COOL_MS 동안 새 커플을 맺지 못한다(풀린 쪽은 바로 맺을 수 있다).
-   헤어지면 💞 칭호는 지운다 — 다른 칭호와 달리 커플일 때만의 것. */
+   헤어지면 💞 칭호는 지운다 — 다른 칭호와 달리 커플일 때만의 것.
+   💞 커플 가구(deco.json couple)도 같다 — 기념일(22 · 100 · 200 · 365일째)에 방에 생기고, 헤어지면 없어진다.
+   가졌는지는 커플 날짜로 정한다(coupleGot). 처음 받은 것을 알렸는지만 save.couple.gifts 에 적는다. */
 
 const coupleCall = (path, body) => serverCall("/couple" + path, body);
 const COUPLE_COOL_MS = 24 * 3_600_000;
@@ -1636,13 +1639,42 @@ function coupleDays(since) {
   return Math.round((d0(Date.now()) - d0(since)) / 86_400_000) + 1;
 }
 const coupleLive = () => Boolean(save.couple && !save.couple.gone);
+/** 💞 커플 액자 · 커플티에 그릴 내 대표 포켓몬 — { dexId, shiny }. 길드 · 커플에 올리는 방 사진의 첫 아이와 같다 */
+function repArt() {
+  const m = guildRepMon();
+  if (!m || isEggMon(m)) return null;
+  const d = poke.describe(box.effOf(m, growthSpeed()), m.line, poke.look(m));
+  return d && d.dexId ? { dexId: d.dexId, shiny: Boolean(d.isShiny) } : null;
+}
+/** 💞 상대 대표 포켓몬 — 커플 화면을 볼 때 받아 둔다(save.couple.mate). 그림이 있는 커플 가구를 가졌을 때만.
+ *  nick — 커플티 하트 위에 찍는 상대 이름: 내가 정한 애칭(save.couple.nick), 없으면 상대 트레이너 이름 */
+const ART_FURNI = ["ctee", "cframe"];
+const mateNick = () => (save.couple && (save.couple.nick || save.couple.partner)) || "";
+const mateArt = () => (coupleGot().some((id) => ART_FURNI.includes(id)) && save.couple.mate ? { dexId: save.couple.mate.dexId, shiny: Boolean(save.couple.mate.shiny), nick: mateNick() } : null);
+const COUPLE_NICK_MAX = 8;
+const cleanCoupleNick = (v) => [...String(v ?? "").replace(/[\u0000-\u001f]/g, "").replace(/\s+/g, " ").trim()].slice(0, COUPLE_NICK_MAX).join("");
+/** 💞 애칭 — 비우면 상대 트레이너 이름 */
+function coupleNick(nick) {
+  if (!coupleLive()) return { ok: false, reason: "커플일 때만 정할 수 있습니다" };
+  const n = cleanCoupleNick(nick);
+  save.couple.nick = n;
+  writeSave();
+  refresh(true);
+  couplePush(true).catch(() => {});
+  return { ok: true, nick: n, message: n ? `👕 커플티에 "${n}" 을(를) 찍었습니다` : "👕 커플티에 상대 이름을 찍습니다" };
+}
+/** 💞 받은 커플 가구 id — 맺은 지 며칠째로 정한다. 커플이 아니면 없다 */
+const coupleGot = () => (!world.isDigimon && coupleLive() && save.couple.since ? room.COUPLE_FURNI.filter((f) => coupleDays(save.couple.since) >= f.days).map((f) => f.id) : []);
 const coupleCoolLeft = () => Math.max(0, (save.coupleCool || 0) - Date.now());
 
 /** 화면에 넘길 커플 상태 — 갱신 값(s.couple)에 실린다 */
 function coupleState() {
   const c = save.couple;
   if (!c) return { none: true, cool: coupleCoolLeft() };
-  return { code: c.code, waiting: !c.since, since: c.since || null, days: coupleDays(c.since), partner: c.partner || "", gone: c.gone || null, created: c.created || null };
+  return {
+    code: c.code, waiting: !c.since, since: c.since || null, days: coupleDays(c.since), partner: c.partner || "", nick: c.nick || "", gone: c.gone || null, created: c.created || null,
+    gifts: room.COUPLE_FURNI.map((f) => ({ id: f.id, name: f.name, icon: f.icon, days: f.days })), // 💞 기념일 가구 — 다음 기념일 안내
+  };
 }
 
 /** 커플에 올릴 방 사진 — 길드와 같은 것에서 토큰 합계 · 레이드 후보만 뺀다(서버도 지운다) */
@@ -1741,14 +1773,24 @@ async function coupleView() {
   let fresh = false;
   if (r.since && !c.since) { c.since = r.since; fresh = true; }
   if (other && other.snap.trainer && other.snap.trainer !== c.partner) { c.partner = other.snap.trainer; fresh = true; }
+  // 💞 상대 대표 포켓몬 — 커플 액자 · 커플티에 그린다
+  const repOf = (m) => { const x = m && m.snap && (m.snap.mons || [])[0]; return x && x.dexId ? { dexId: x.dexId, shiny: Boolean(x.shiny) } : null; };
+  const oRep = repOf(other);
+  let mateNew = false;
+  if (oRep && JSON.stringify(oRep) !== JSON.stringify(c.mate || null)) { c.mate = oRep; mateNew = true; }
   const tv = titleView();
-  if (fresh || tv.fresh.length) { writeSave(); refresh(true); }
+  // 💞 새로 받은 커플 가구 — 한 번만 알린다
+  const giftNew = coupleGot().filter((id) => !(c.gifts || []).includes(id));
+  if (giftNew.length) c.gifts = [...(c.gifts || []), ...giftNew];
+  if (fresh || tv.fresh.length || giftNew.length || mateNew) { writeSave(); refresh(true); }
 
   const url = async (dexId, shiny, kind) => {
     const p = await poke.spriteWithFallback({ dexId, isShiny: shiny }, CACHE, kind).catch(() => null);
     return p ? pathToFileURL(p).href : null;
   };
-  const side = async (m) => {
+  // 커플티 이름 — 내 방: 내가 정한 애칭, 상대 방: 상대가 나에게 정한 애칭(옛 서버면 안 실려서 내 이름)
+  const withNick = (rep, nick) => (rep ? { ...rep, nick: nick || "" } : null);
+  const side = async (m, mate) => {
     if (!m) return null;
     const s = m.snap || {};
     const mons = await Promise.all((s.mons || []).map(async (x, i) => ({
@@ -1757,11 +1799,11 @@ async function coupleView() {
     })));
     return {
       id: m.id, me: m.me, trainer: s.trainer, title: s.title || "", updated: m.updated, canBattle: Boolean(s.team) && !m.me,
-      room: { theme: s.theme, furni: s.furni || [], statue: s.statue || null, pos: s.pos || {}, mons, dex: s.dex || { seen: 0, total: 0 }, wins: s.wins || 0, graduated: s.graduated || 0, lastGrad: s.lastGrad || "", weekTop: s.weekTop || 0, badges: s.badges || 0, champ: s.champ || 0 },
+      room: { theme: s.theme, furni: s.furni || [], statue: s.statue || null, pos: s.pos || {}, mons, dex: s.dex || { seen: 0, total: 0 }, wins: s.wins || 0, graduated: s.graduated || 0, lastGrad: s.lastGrad || "", weekTop: s.weekTop || 0, badges: s.badges || 0, champ: s.champ || 0, mate, who: s.trainer || "" },
     };
   };
   coupleCache = { team: (other && other.snap.team) || "" };
-  return { ok: true, ...coupleState(), fresh: fresh && Boolean(other), titleFresh: tv.fresh.filter((id) => COUPLE_TITLES.includes(id)), me: await side(mine), other: await side(other) };
+  return { ok: true, ...coupleState(), fresh: fresh && Boolean(other), titleFresh: tv.fresh.filter((id) => COUPLE_TITLES.includes(id)), giftFresh: room.COUPLE_FURNI.filter((f) => giftNew.includes(f.id)).map((f) => ({ id: f.id, name: f.name, icon: f.icon, days: f.days })), me: await side(mine, withNick(oRep, mateNick())), other: await side(other, withNick(repOf(mine), (other && other.snap.mate && other.snap.mate.nick) || (mine && mine.snap.trainer))) };
 }
 
 async function coupleLeave() {
@@ -2325,6 +2367,8 @@ const roomPrice = (cost) => (cost ? priceOf(cost) : 0);
 function roomState() {
   room.normalize(save);
   const r = save.room;
+  const cg = coupleGot(); // 💞 받은 커플 가구
+  const told = (save.couple && save.couple.gifts) || [];
   return {
     theme: r.theme,
     themes: [
@@ -2334,7 +2378,12 @@ function roomState() {
     furni: [
       ...room.FURNI.map((f) => ({ ...f, cost: roomPrice(f.cost), owned: r.owned.includes(f.id), on: r.owned.includes(f.id) && !r.off.includes(f.id) })),
       ...room.COIN_FURNI.map((f) => ({ ...f, coin: true, cost: f.coins, owned: r.coin.includes(f.id), on: r.coin.includes(f.id) && !r.off.includes(f.id) })),
+      // 💞 커플 기념일 가구 — 사지 않는다. fresh: 받았는데 아직 커플 화면에서 못 본 것
+      ...(world.isDigimon ? [] : room.COUPLE_FURNI.map((f) => ({ ...f, couple: true, cost: 0, owned: cg.includes(f.id), on: cg.includes(f.id) && !r.off.includes(f.id), fresh: cg.includes(f.id) && !told.includes(f.id) }))),
     ],
+    coupleDays: coupleLive() && save.couple.since ? coupleDays(save.couple.since) : 0, // 💞 커플 가구 안내(0 = 커플 아님)
+    rep: cg.some((id) => ART_FURNI.includes(id)) ? repArt() : null, // 💞 커플 액자 · 커플티 — 내 대표
+    mate: mateArt(), // 💞 상대 대표
     // 코인 꾸미기 — 잔액은 서버가 들고 있어 마지막으로 받아 둔 값을 보인다(방 탭을 열 때 다시 받는다)
     coins: coinCache ? coinCache.balance : null,
     online: onlineCfg().enabled,
@@ -2418,19 +2467,23 @@ function statueDex() {
   return poke.describe(box.effOf(m, growthSpeed()), m.line).dexId;
 }
 
-/** 석상 그림 — 화면이 캔버스로 읽어 돌 색으로 바꾼다. file: 그림은 캔버스로 못 읽어서 data: 로 준다 */
+/**
+ * 석상 그림 — 화면이 캔버스로 읽어 돌 색으로 바꾼다. file: 그림은 캔버스로 못 읽어서 data: 로 준다.
+ * 💞 커플 액자 · 커플티도 이걸로 받아 그림이 있는 곳만 잘라 쓴다(shiny — 이로치 그림)
+ */
 const statueImages = new Map();
-async function statueImage(dexId) {
+async function statueImage(dexId, shiny = false) {
   dexId = Number(dexId);
   if (!Number.isInteger(dexId) || dexId < 1 || dexId > 1100) return null;
-  if (!statueImages.has(dexId)) {
-    statueImages.set(dexId, (async () => {
-      const p = await poke.spriteWithFallback({ dexId, isShiny: false }, CACHE, "still").catch(() => null);
+  const key = dexId + (shiny ? ":s" : "");
+  if (!statueImages.has(key)) {
+    statueImages.set(key, (async () => {
+      const p = await poke.spriteWithFallback({ dexId, isShiny: Boolean(shiny) }, CACHE, "still").catch(() => null);
       return p ? "data:image/png;base64," + fs.readFileSync(p).toString("base64") : null;
     })());
   }
-  const v = await statueImages.get(dexId);
-  if (!v) statueImages.delete(dexId); // 못 받았으면 다음에 다시
+  const v = await statueImages.get(key);
+  if (!v) statueImages.delete(key); // 못 받았으면 다음에 다시
   return v;
 }
 
@@ -2486,13 +2539,13 @@ function roomSet(patch = {}) {
     r.theme = patch.theme;
   }
   if (patch.toggle != null) {
-    if (!r.owned.includes(patch.toggle) && !r.coin.includes(patch.toggle)) return { ok: false, reason: "아직 없는 가구입니다" };
+    if (!r.owned.includes(patch.toggle) && !r.coin.includes(patch.toggle) && !coupleGot().includes(patch.toggle)) return { ok: false, reason: "아직 없는 가구입니다" };
     r.off = r.off.includes(patch.toggle) ? r.off.filter((x) => x !== patch.toggle) : [...r.off, patch.toggle];
   }
   // 가구 옮기기 — { id, x, y } 그림 좌표. 가진 가구만. reset 이면 모두 처음 자리로
   if (patch.pos) {
     const { id, x, y } = patch.pos;
-    if (!room.MOVABLE.includes(id) || !(r.owned.includes(id) || r.coin.includes(id))) return { ok: false, reason: "옮길 수 없는 가구입니다" };
+    if (!room.MOVABLE.includes(id) || !(r.owned.includes(id) || r.coin.includes(id) || coupleGot().includes(id))) return { ok: false, reason: "옮길 수 없는 가구입니다" };
     if (!room.okPos([x, y])) return { ok: false, reason: "자리가 올바르지 않습니다" };
     r.pos = { ...r.pos, [id]: [x, y] };
   }
@@ -5946,6 +5999,7 @@ app.whenReady().then(async () => {
   ipcMain.handle("couple-accept", (_e, a) => coupleAccept(a || {}));
   ipcMain.handle("couple-view", () => coupleView());
   ipcMain.handle("couple-leave", () => coupleLeave());
+  ipcMain.handle("couple-nick", (_e, nick) => coupleNick(nick));
   ipcMain.handle("couple-battle", () => coupleBattle());
   ipcMain.handle("raid-attack", (_e, id) => raidAttack(id));
   ipcMain.handle("raid-next", (_e, id) => raidNext(id));
@@ -5956,7 +6010,7 @@ app.whenReady().then(async () => {
   ipcMain.handle("room-buy", (_e, { kind, id } = {}) => roomBuy(kind, id));
   ipcMain.handle("room-coins", () => roomCoins());
   ipcMain.handle("room-grads", () => roomGrads());
-  ipcMain.handle("statue-image", (_e, dexId) => statueImage(dexId));
+  ipcMain.handle("statue-image", (_e, dexId, shiny) => statueImage(dexId, shiny));
   ipcMain.handle("room-set", (_e, patch) => roomSet(patch || {}));
   ipcMain.handle("set-moves", (_e, id, ids) => setMoves(id, ids));
   ipcMain.handle("forget-move", (_e, id, moveId) => forgetMove(id, moveId));

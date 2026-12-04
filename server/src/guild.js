@@ -154,7 +154,7 @@ const STAGES = ["baby", "mid", "final", "master"];
 function cleanPos(p) {
   if (!p || typeof p !== "object" || Array.isArray(p)) return {};
   const ok = (v) => Array.isArray(v) && v.length === 2 && v.every((n) => Number.isInteger(n) && n >= 0 && n <= 320);
-  return Object.fromEntries(Object.entries(p).filter(([id, v]) => ID.test(id) && ok(v)).slice(0, 24));
+  return Object.fromEntries(Object.entries(p).filter(([id, v]) => ID.test(id) && ok(v)).slice(0, 32));
 }
 
 export const TITLE_ID = /^[a-z0-9]{1,16}$/; // 🎖️ 칭호는 번호만 오간다 — 아무 글자나 이름 앞에 달 수 없게
@@ -179,7 +179,7 @@ export function cleanSnap(m) {
   return {
     trainer,
     theme: isId(m.theme) ? m.theme : "cabin",
-    furni: (Array.isArray(m.furni) ? m.furni : []).filter(isId).slice(0, 24),
+    furni: (Array.isArray(m.furni) ? m.furni : []).filter(isId).slice(0, 32), // 사탕 11 · 코인 10 · 💞 커플 4 — 넉넉히
     statue: LEGEND_DEX.has(m.statue) ? m.statue : null, // 전설 석상의 모델
     pos: cleanPos(m.pos), // 끌어 옮긴 가구 자리
     mons,
@@ -195,6 +195,8 @@ export function cleanSnap(m) {
     badges: int(m.badges, 0, 8) ?? 0, // 체육관 배지 수 — 방의 배지 진열장 · 길드원 목록
     champ: int(m.champ, 0, 100000) ?? 0, // 챔피언 로드에서 챔피언이 된 횟수
     title: typeof m.title === "string" && TITLE_ID.test(m.title) ? m.title : "", // 🎖️ 칭호 번호 — 그림 · 이름은 앱의 titles.js 표
+    // 💞 커플 액자 · 커플티에 그릴 커플 상대의 대표 포켓몬 — 종 · 이로치만(이름은 오지 않는다)
+    mate: m.mate && typeof m.mate === "object" && int(m.mate.dexId, 1, 1100) != null ? { dexId: int(m.mate.dexId, 1, 1100), shiny: Boolean(m.mate.shiny), nick: str(m.mate.nick, 8) } : null, // 💞 커플티에 찍는 애칭
   };
 }
 

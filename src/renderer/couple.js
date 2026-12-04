@@ -74,7 +74,11 @@
       // 알림은 한 칸이라 둘을 잇달아 띄우면 앞엣것이 바로 덮인다 — 한 줄로 합친다
       const titles = (r.titleFresh || []).map((id) => (window.ptbTitle ? window.ptbTitle(id) : id)).filter(Boolean);
       const got = titles.length ? ` · 🎖️ 새 칭호 ${titles.join(", ")}` : "";
-      if (r.fresh) say(`💞 ${r.partner}님이 받아 주었습니다! 이제 커플입니다${got}`, "shiny");
+      // 💞 기념일 가구 — 둘 다 같은 날 받는다
+      const gifts = (r.giftFresh || []).map((f) => `${f.icon} ${f.name}`);
+      const gift = gifts.length ? `💞 ${r.days}일째 선물 — ${gifts.join(", ")} · 내 방과 ${r.partner}님 방에 생겼습니다` : "";
+      if (r.fresh) say(`💞 ${r.partner}님이 받아 주었습니다! 이제 커플입니다${gift ? " · " + gift : ""}${got}`, "shiny");
+      else if (gift) say(gift + got, "shiny");
       else if (titles.length) say(`🎖️ 새 칭호 — ${titles.join(", ")}`, "shiny");
       if (visible()) render();
     } finally {
@@ -87,7 +91,8 @@
     const r = data;
     if (!r) return;
     const name = (x) => (x ? `${window.ptbTitleHtml ? window.ptbTitleHtml(x.title) : ""}${esc(x.trainer)}` : esc(r.partner || "상대"));
-    const next = r.days < 100 ? `💍 100일까지 ${100 - r.days}일` : r.days < 365 ? `💒 1주년까지 ${365 - r.days}일` : `💒 ${Math.floor(r.days / 365)}주년을 넘었습니다`;
+    const ng = (r.gifts || []).find((f) => r.days < f.days); // 💞 다음 기념일 가구
+    const next = ng ? `${ng.icon} ${ng.name}까지 ${ng.days - r.days}일` : r.days < 365 ? `💒 1주년까지 ${365 - r.days}일` : `💒 ${Math.floor(r.days / 365)}주년을 넘었습니다`;
     $("cpHead").innerHTML = `
       <div class="pair"><span>${name(r.me)}</span><i>💞</i><span>${name(r.other)}</span></div>
       <div class="days"><b>${r.days}일째</b><span>${fmtDate(r.since)}부터 · ${next}</span></div>`;
@@ -99,6 +104,9 @@
       room.setEmpty(sel.me ? "내 방에 둔 포켓몬이 없습니다" : "상대가 방에 포켓몬을 두지 않았습니다");
       room.render({ ...sel.room, trainer: window.ptbTitled ? window.ptbTitled(sel.title, sel.trainer) : sel.trainer, mons: sel.room.mons.map((x) => ({ ...x, owner: sel.me ? null : sel.trainer })) });
     }
+    // 👕 커플티 애칭 — 고치는 중이면 건드리지 않는다
+    if (document.activeElement !== $("cpNick")) $("cpNick").value = r.nick || "";
+    $("cpNick").placeholder = r.partner ? `${r.partner} (그대로)` : "상대 이름 그대로";
     const can = Boolean(r.other && r.other.canBattle);
     $("cpBattle").disabled = !can;
     $("cpBattle").title = can ? "서로의 대표 포켓몬(방의 첫 아이)끼리 Lv.50 친선 결투 — 보상 없음" : "상대가 아직 대표 포켓몬을 올리지 않았습니다";
@@ -158,6 +166,11 @@
     if (!sure($("cpLeave"), "💔 정말 헤어지기?")) return;
     busy($("cpLeave"), async () => { if (done(await window.ptb.coupleLeave())) data = null; });
   };
+  $("cpNickSave").onclick = () => busy($("cpNickSave"), async () => {
+    const r = await window.ptb.coupleNick($("cpNick").value);
+    if (done(r)) { $("cpNick").value = r.nick; if (data) data.nick = r.nick; $("cpNick").blur(); load(true); }
+  });
+  $("cpNick").addEventListener("keydown", (e) => { if (e.key === "Enter") $("cpNickSave").click(); });
   $("cpGoneOk").onclick = () => busy($("cpGoneOk"), async () => { await window.ptb.coupleLeave(); data = null; });
   $("cpSeg").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-side]");

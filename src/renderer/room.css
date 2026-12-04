@@ -19,6 +19,12 @@
 /* 움직이는 SVG(.rm-anim — 코인 가구 COIN_SVG · 길드 홀) — 예전엔 0.25초마다 캔버스를 다시 칠했다 */
 .rm-anim .cf-fire, .rm-anim .cf-ripple, .rm-anim .cf-heart, .rm-anim .cf-zz { transform-box: fill-box; }
 .rm-anim .cf-neon { animation: cf-neon 4s infinite; }
+/* 💞 커플 가구 — 옷걸이에 걸린 티가 살랑, 액자 · 아치의 하트가 콩닥 */
+.rm-anim .cf-sway { transform-box: fill-box; transform-origin: 50% 0; animation: cf-sway 4.2s ease-in-out infinite; }
+.rm-anim .cf-sway.b { animation-delay: -2.1s; }
+@keyframes cf-sway { 0%, 100% { transform: rotate(-2.2deg); } 50% { transform: rotate(2.2deg); } }
+.rm-anim .cf-beat { transform-origin: 50% 60%; animation: cf-beat 1.6s ease-in-out infinite; }
+@keyframes cf-beat { 0%, 60%, 100% { transform: scale(1); } 15% { transform: scale(1.18); } 30% { transform: scale(.96); } 45% { transform: scale(1.1); } }
 @keyframes cf-neon { 0%, 90%, 94%, 100% { opacity: 1; } 91%, 95% { opacity: .25; } }
 .rm-anim .cf-zz { animation: cf-zz 3s ease-in-out infinite; opacity: 0; }
 .rm-anim .cf-zz.b { animation-delay: 1.2s; }
@@ -183,6 +189,9 @@ body.rm-tags-on .rm-room:not([data-theme="hall"]) .rm-tag { opacity: 1; }
 /* 코인 꾸미기 — 사탕 가구와 같은 모양, 값만 코인 색 */
 .rm-coin-note { font-size: 10.5px; color: var(--dim); margin: -2px 0 6px; line-height: 1.4; }
 .rm-coin-note:empty { display: none; }
+.rm-furni .it.couple.lock { opacity: .55; }
+.rm-furni .it.couple .d { font-size: 10.5px; color: #ff8fb1; font-weight: 700; padding: 0 4px; white-space: nowrap; }
+.rm-furni .it.couple .new { font-size: 9px; color: #fff; background: #ff4f81; border-radius: 4px; padding: 0 3px; }
 #rmCoinThemes:not(:empty) { margin-bottom: 5px; }
 .rm-chips button .c.coin, .rm-furni .it button.coin, .rm-panel h5 .w.coin { color: #f5c542; }
 .rm-furni .it.coin { border-color: #f5c54255; }

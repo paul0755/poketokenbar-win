@@ -28,3 +28,7 @@
 .cp-acts .ld-go:disabled { opacity: 0.45; cursor: default; }
 #cpView .mini2.del:hover { color: var(--red); border-color: var(--red); }
 .cp-note { margin-top: 6px; font-size: 10.5px; color: var(--dim); line-height: 1.5; }
+/* 👕 커플티 애칭 */
+.cp-nick { align-items: center; margin-top: 8px; }
+.cp-nick label { flex: none; font-size: 11px; color: var(--muted); cursor: help; }
+.cp-nick .gd-in { padding: 4px 8px; font-size: 11.5px; }

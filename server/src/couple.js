@@ -5,6 +5,9 @@
  * "방 사진"(guild.js cleanSnap) 뿐이고, 토큰 합계(usage)는 받지 않는다.
  * 길드와 달리 **두 사람만** 볼 수 있다 — 보기(view)도 열쇠를 내야 한다.
  *
+ * 💞 커플 가구(deco.json couple — 22 · 100 · 200 · 365일째에 생긴다)는 맺은 날(since)로 본다. 아직 날이 안 된 것은 방 사진에서 뺀다
+ * (앱은 내 PC 날짜로 세니 하루 넉넉히). 길드 방에는 그대로 실린다 — 길드는 커플을 모른다
+ *
  * ── 계정 없이 ── 길드와 같다. 들어올 때 서버가 번호(memberId)와 열쇠(key)를 주고, 서버는 열쇠의 해시만 갖는다.
  *
  * ── 흐름 ──
@@ -22,6 +25,7 @@
  *   POST /couple/ABCD2345/leave     헤어지기 · 초대 취소 { memberId, key }
  */
 import { cleanSnap, walletOf, checkDeco } from "./guild.js";
+import DECO from "../../src/main/deco.json" with { type: "json" };
 
 const DAY_MS = 86_400_000;
 const WAIT_DAYS = 7;
@@ -39,11 +43,16 @@ async function sha256(s) {
 }
 const randomHex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-/** 방 사진 — 토큰 합계 · 레이드 후보는 커플에게 필요 없다 */
-async function snapOf(env, member, walletKey) {
+const COUPLE_DAYS = new Map((DECO.couple || []).map((d) => [d.id, d.days]));
+
+/** 방 사진 — 토큰 합계 · 레이드 후보는 커플에게 필요 없다. since: 맺은 때(아직이면 null) */
+async function snapOf(env, member, walletKey, since = null) {
   const snap = cleanSnap(member);
   if (!snap) return null;
   checkDeco(snap, await walletOf(env, snap, walletKey)); // 코인 꾸미기는 산 사람 방에만
+  // 💞 커플 가구 — 맺은 날을 1일째로, 하루 넉넉히
+  const day = since ? Math.floor((Date.now() - since) / DAY_MS) + 2 : 0;
+  snap.furni = snap.furni.filter((id) => !COUPLE_DAYS.has(id) || day >= COUPLE_DAYS.get(id));
   return { ...snap, usage: null, bench: [], walletId: "" };
 }
 
@@ -145,7 +154,7 @@ export class Couple {
 
     if (action === "update") {
       if (Date.now() - me.updated < UPDATE_GAP_MS) return fail("잠시 뒤에 다시 올려 주세요", 429);
-      const snap = await snapOf(this.env, body.member, body.walletKey);
+      const snap = await snapOf(this.env, body.member, body.walletKey, meta.since);
       if (!snap) return fail("트레이너 이름이 없습니다");
       await this.store.put("m:" + me.id, { ...me, snap, updated: Date.now() });
       return json({ ok: true });

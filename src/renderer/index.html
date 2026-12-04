@@ -143,7 +143,10 @@
   body.world-digimon .rm-coin-h,
   body.world-digimon #rmCoinNote,
   body.world-digimon #rmCoinThemes,
-  body.world-digimon #rmCoinFurni { display: none !important; }
+  body.world-digimon #rmCoinFurni,
+  body.world-digimon .rm-couple-h,
+  body.world-digimon #rmCoupleNote,
+  body.world-digimon #rmCouple { display: none !important; }
   .badge.a-언노운 { color: #fff; background: #5b6170; }
   /* 🦖 디지코드 알 — 줄마다 깜박이고, 빛 한 줄이 위에서 아래로 훑는다 */
   .egg-digicode .dc-row { animation: dcflick 2.2s steps(2, end) infinite; }
@@ -990,6 +993,9 @@
       <div class="rm-coin-note" id="rmCoinNote"></div>
       <div class="rm-chips" id="rmCoinThemes"></div>
       <div class="rm-furni" id="rmCoinFurni"></div>
+      <h5 class="rm-couple-h">💞 커플 기념 가구 — 기념일에 생긴다</h5>
+      <div class="rm-coin-note" id="rmCoupleNote"></div>
+      <div class="rm-furni" id="rmCouple"></div>
       </div>
       <div class="rm-pt" data-pt="mons" hidden>
       <h5>방에 둘 <span class="mw">포켓몬</span> — 눌러서 넣고 빼기</h5>
@@ -1053,6 +1059,10 @@
           <button class="mini2" id="cpRefresh">↻ 새로고침</button>
           <span class="sp"></span>
           <button class="mini2 del" id="cpLeave">헤어지기</button>
+        </div>
+        <div class="gd-row cp-nick">
+          <label for="cpNick" title="👕 커플티(22일째) 하트 위에 찍힙니다. 상대 방 · 길드원이 보는 내 방에도 보입니다">👕 커플티 애칭</label>
+          <input class="gd-in" id="cpNick" maxlength="8" placeholder="상대 이름 그대로" /><button class="mini2" id="cpNickSave">저장</button>
         </div>
         <div class="cp-note" id="cpNote"></div>
       </div>

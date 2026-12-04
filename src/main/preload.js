@@ -60,7 +60,7 @@ contextBridge.exposeInMainWorld("ptb", {
   roomCoins: () => ipcRenderer.invoke("room-coins"),
   roomGrads: () => ipcRenderer.invoke("room-grads"), // 🎓 졸업장 목록
 
-  statueImage: (dexId) => ipcRenderer.invoke("statue-image", dexId),
+  statueImage: (dexId, shiny) => ipcRenderer.invoke("statue-image", dexId, shiny), // 💞 커플 가구는 이로치 그림도
   roomSet: (patch) => ipcRenderer.invoke("room-set", patch),
   // 길드
   guildCreate: (a) => ipcRenderer.invoke("guild-create", a),
@@ -73,6 +73,7 @@ contextBridge.exposeInMainWorld("ptb", {
   coupleAccept: (a) => ipcRenderer.invoke("couple-accept", a),
   coupleView: () => ipcRenderer.invoke("couple-view"),
   coupleLeave: () => ipcRenderer.invoke("couple-leave"),
+  coupleNick: (nick) => ipcRenderer.invoke("couple-nick", nick),
   coupleBattle: () => ipcRenderer.invoke("couple-battle"),
   raidAttack: (id) => ipcRenderer.invoke("raid-attack", id),
   raidNext: (id) => ipcRenderer.invoke("raid-next", id),

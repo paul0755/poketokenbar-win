@@ -15,5 +15,11 @@
     { "id": "healer", "name": "포켓몬센터 회복기", "icon": "➕", "coins": 600, "desc": "결투에서 진 아이가 들어가 회복한다" },
     { "id": "masterball", "name": "마스터볼 진열대", "icon": "🟣", "coins": 800, "desc": "유리 진열장 속에서 반짝인다" },
     { "id": "statue", "name": "전설 석상", "icon": "🗿", "coins": 1000, "desc": "내가 가진 전설의 모습으로 깎인다", "needs": "legend" }
+  ],
+  "couple": [
+    { "id": "ctee", "name": "커플티", "icon": "👕", "days": 22, "desc": "하트 안에 서로의 대표 포켓몬, 위에 이름 · 애칭이 찍힌 티 두 벌 — 상대 방에도 걸린다" },
+    { "id": "cframe", "name": "100일 액자", "icon": "💍", "days": 100, "desc": "둘의 대표 포켓몬이 마주 보고 선 금테 기념사진" },
+    { "id": "cbench", "name": "커플 벤치", "icon": "🪑", "days": 200, "desc": "하트 등받이 — 아이 둘이 나란히 앉는다" },
+    { "id": "carch", "name": "꽃 아치", "icon": "💐", "days": 365, "desc": "꽃이 핀 하트 아치 — 아이들이 지나가며 하트를 띄운다" }
   ]
 }

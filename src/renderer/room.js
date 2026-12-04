@@ -1334,6 +1334,48 @@
   };
   const COIN_ORDER = ["statue", "fireplace", "healer", "arcade", "jukebox", "masterball", "beanbag", "pond", "clock", "neon"];
 
+  /* 💞 커플 기념일 가구 — 사지 않는다(main/room.js COUPLE_FURNI · 22 · 100 · 200 · 365일째). 놓는 법 · 옮기기는 코인 가구와 같다.
+     커플은 포켓몬 세계에만 있어 그림은 SVG(COIN_SVG)가 본디고, 도트(draw)는 디지털 월드에서 길드원 방을 볼 때만 쓰는 간단한 것 */
+  const heartBits = ["0110110", "1111111", "1111111", "0111110", "0011100", "0001000"];
+  const pxHeart = (g, ox, oy, c) => heartBits.forEach((row, j) => [...row].forEach((b, i) => b === "1" && R(g, ox + i, oy + j, 1, 1, c)));
+  Object.assign(COIN, {
+    // 커플티 · 액자 — 포켓몬 방(SVG)에는 두 사람의 대표 포켓몬이 들어간다(coupleArt). 도트는 하트 · 몬스터볼로 대신
+    ctee: { wall: true, w: 60, h: 42, spots: [[236, 70], [196, 64], [140, 88], [40, 2]], draw(g) {
+      R(g, 1, 2, 58, 2, "#8d5a3b");
+      for (const ox of [3, 32]) {
+        R(g, ox + 12, 4, 1, 5, "#9e9e9e");
+        R(g, ox + 5, 9, 16, 28, "#d9dde6"); R(g, ox + 6, 9, 14, 27, "#ffffff");
+        R(g, ox + 1, 10, 5, 6, "#ffffff"); R(g, ox + 20, 10, 5, 6, "#ffffff"); R(g, ox + 1, 15, 5, 1, "#ff8fb1"); R(g, ox + 20, 15, 5, 1, "#ff8fb1");
+        pxHeart(g, ox + 10, 18, "#ff5c8a");
+      }
+    } },
+    cframe: { wall: true, w: 34, h: 40, spots: [[100, 56], [284, 70], [204, 62], [62, 84], [4, 2]], draw(g) {
+      R(g, 0, 0, 33, 38, "#9c7a10"); R(g, 1, 1, 31, 36, "#e0b23a"); R(g, 3, 3, 28, 25, "#ffe4ee"); R(g, 3, 22, 28, 6, "#a5d6a7");
+      for (const [cx, c] of [[10, "#e53935"], [23, "#ff6fa5"]]) { oval(g, cx, 19, 4, 4, "#333333"); oval(g, cx, 19, 3, 3, c, -3, 0); R(g, cx - 4, 19, 9, 1, "#333333"); R(g, cx, 19, 1, 1, "#ffffff"); }
+      pxHeart(g, 14, 4, "#ff4f81");
+      R(g, 10, 30, 14, 5, "#fff8e1");
+    } },
+    cbench: { w: 58, h: 30, spots: [[118, 178], [40, 184], [200, 184]], draw(g) {
+      oval(g, 29, 28, 26, 1, "#00000033");
+      R(g, 6, 19, 3, 9, "#6d4c2e"); R(g, 49, 19, 3, 9, "#6d4c2e");
+      R(g, 8, 4, 2, 14, "#8d5a33"); R(g, 48, 4, 2, 14, "#8d5a33"); R(g, 6, 4, 46, 3, "#a0703f");
+      R(g, 10, 9, 12, 2, "#b07a45"); R(g, 36, 9, 12, 2, "#b07a45"); R(g, 10, 13, 12, 2, "#b07a45"); R(g, 36, 13, 12, 2, "#b07a45");
+      pxHeart(g, 26, 8, "#ff6f91");
+      R(g, 3, 17, 52, 4, "#b07a45"); R(g, 3, 20, 52, 1, "#8d5a33");
+    } },
+    carch: { w: 56, h: 66, spots: [[256, 140], [8, 150], [130, 138]], draw(g) {
+      oval(g, 28, 64, 26, 1, "#00000033");
+      R(g, 5, 26, 3, 34, "#f5efe6"); R(g, 48, 26, 3, 34, "#f5efe6");
+      for (let a = 0; a <= 180; a += 6) { const r = (a * Math.PI) / 180; R(g, Math.round(28 + Math.cos(r) * 21.5) - 1, Math.round(26 - Math.sin(r) * 21.5) - 1, 3, 3, "#f5efe6"); }
+      const cs = ["#ff6f91", "#ffb3c6", "#ffd54f", "#ff8a65"];
+      for (let k = 0; k <= 12; k++) { const r = (k / 12) * Math.PI; R(g, Math.round(28 + Math.cos(r) * 21.5) - 1, Math.round(26 - Math.sin(r) * 21.5) - 1, 3, 3, cs[k % 4]); }
+      for (let y = 32; y < 58; y += 7) { R(g, 5, y, 3, 3, cs[y % 4]); R(g, 48, y + 3, 3, 3, cs[(y + 1) % 4]); }
+      pxHeart(g, 25, 1, "#ff4f81");
+      R(g, 2, 58, 9, 6, "#bdbdbd"); R(g, 45, 58, 9, 6, "#bdbdbd");
+    } },
+  });
+  COIN_ORDER.push("carch", "cbench", "ctee", "cframe"); // 뒤에 — 이미 놓인 코인 가구의 자리는 그대로
+
   /* ================= 코인 가구 SVG — 포켓몬 방. 크기(w, h)는 COIN 그대로 =================
      움직임은 CSS(room.css 의 cf-*)가 맡는다 — 불꽃 · 음표 · 불빛 · 화면 · 잉어킹. 0.25초 타이머는
      시계 바늘 · 석상 그림만 고친다(COIN_TICK). 🦖 디지털 월드는 도트 캔버스(COIN.draw) 그대로 */
@@ -1493,8 +1535,163 @@
       <g class="st-rock"><path d="M13 43 L12.4 24 Q12.4 18 16 17 L24 17 Q27.6 18 27.6 24 L27 43 Z" fill="#8a8a8a" stroke="#5f5f5f" stroke-width=".5"/><path d="M15 24 L19 23 L18 27 Z" fill="#767676"/></g>
       <image class="st-img" x="0" y="0" width="0" height="0"/>`,
   };
+  /* 💞 커플 가구 SVG — 하트 길이는 svgHeart 하나로 */
+  const svgHeart = (cx, cy, s, fill, stroke, cls = "") =>
+    `<path class="${cls}" d="M${cx} ${cy + 4.2 * s} C${cx - 4.4 * s} ${cy + 1.2 * s} ${cx - 4.2 * s} ${cy - 3.4 * s} ${cx - 1.8 * s} ${cy - 3.6 * s} C${cx - .8 * s} ${cy - 3.7 * s} ${cx - .1 * s} ${cy - 3 * s} ${cx} ${cy - 2.2 * s} C${cx + .1 * s} ${cy - 3 * s} ${cx + .8 * s} ${cy - 3.7 * s} ${cx + 1.8 * s} ${cy - 3.6 * s} C${cx + 4.2 * s} ${cy - 3.4 * s} ${cx + 4.4 * s} ${cy + 1.2 * s} ${cx} ${cy + 4.2 * s} Z" fill="${fill}"${stroke ? ` stroke="${stroke}" stroke-width=".45" stroke-linejoin="round"` : ""}/>`;
+  const svgBall = (cx, cy, r, top) => `<path d="M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx + r} ${cy} Z" fill="${top}"/><path d="M${cx - r} ${cy} A${r} ${r} 0 0 0 ${cx + r} ${cy} Z" fill="#fafafa"/>
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#2a2a2a" stroke-width=".45"/><rect x="${cx - r}" y="${cy - .3}" width="${2 * r}" height=".6" fill="#2a2a2a"/>
+      <circle cx="${cx}" cy="${cy}" r="${r * .3}" fill="#fafafa" stroke="#2a2a2a" stroke-width=".4"/><ellipse cx="${cx - r * .45}" cy="${cy - r * .55}" rx="${r * .3}" ry="${r * .16}" fill="#fff" opacity=".55"/>`;
+  const svgFlower = (x, y, c, r = 1.5) => `${[0, 72, 144, 216, 288].map((a) => `<circle cx="${(x + Math.cos((a * Math.PI) / 180) * r).toFixed(2)}" cy="${(y + Math.sin((a * Math.PI) / 180) * r).toFixed(2)}" r="${(r * .78).toFixed(2)}" fill="${c}"/>`).join("")}<circle cx="${x}" cy="${y}" r="${(r * .55).toFixed(2)}" fill="#fff59d"/>`;
+  /**
+   * 👕 커플티 한 벌 — 둘이 똑같은 티(분홍 소매 · 깃 · 밑단 줄)에 가슴의 하트 안만 다르다: 각자 대표 포켓몬(온몸을 작게).
+   * 그림이 오기 전(또는 모르는 상대)엔 빨간 하트. s: "a" 방 주인 · "b" 커플 상대. 크기는 1.2 배로 그린다
+   */
+  const TEE_HEART = [12, 18.6, 1.38]; // 하트 가운데 · 크기(티 좌표)
+  // 하트 안에 온몸이 들어가는 칸(하트 크기 배) — 하트 안쪽 가장 큰 네모보다 조금 크게, 모서리 끝만 하트에 살짝 잘린다
+  const TEE_BOX = { w: 6, h: 4.9, dy: -0.05 };
+  const teeSvg = (p, ox, s, cls) => {
+    const [hx, hy, hs] = TEE_HEART;
+    return `<g class="cf-sway ${cls}"><g transform="translate(${ox} 0) scale(1.2)">
+      <path d="M12 2 V4.8 M5 8.6 L12 4.8 L19 8.6" fill="none" stroke="#9e9e9e" stroke-width=".6" stroke-linecap="round"/>
+      <path d="M6.4 7.6 L10 6.2 Q12 8 14 6.2 L17.6 7.6 L21.8 12.2 L18.8 14.4 L17.4 13 L17.4 29.4 Q12 30.4 6.6 29.4 L6.6 13 L5.2 14.4 L2.2 12.2 Z" fill="url(#${p}t)" stroke="#9aa3b5" stroke-width=".45" stroke-linejoin="round"/>
+      <path d="M2.9 11.4 L5.9 13.8 M21.1 11.4 L18.1 13.8" stroke="#ff8fb1" stroke-width="1"/>
+      <path d="M10 6.2 Q12 8.6 14 6.2" fill="none" stroke="#ff8fb1" stroke-width=".7"/>
+      <path d="M6.8 27.6 Q12 28.6 17.2 27.6" fill="none" stroke="#ff8fb1" stroke-width=".7"/>
+      <text class="cp-n" x="12" y="12.3" text-anchor="middle" font-size="2.6" font-weight="800" fill="#d81b60"></text>
+      <clipPath id="${p}h${s}">${svgHeart(hx, hy, hs, "#000", null)}</clipPath>
+      <g class="cp-t${s}">
+        <g class="cp-hf">${svgHeart(hx, hy, hs, "#ff5c8a", null)}</g>
+        <g class="cp-face" style="display:none">${svgHeart(hx, hy, hs, "#ffe3ec", null)}
+          <image class="cp-img" clip-path="url(#${p}h${s})" x="${hx}" y="${hy}" width="0" height="0" style="image-rendering: pixelated"${s === "a" ? ` transform="translate(${2 * hx} 0) scale(-1 1)"` : ""}/></g>
+        ${svgHeart(hx, hy, hs, "none", "#d81b60")}
+      </g>
+      <path d="M8 10 L8 26" stroke="#fff" stroke-width=".7" opacity=".6"/></g></g>`;
+  };
+  Object.assign(COIN_SVG, {
+    ctee: (p) => `<defs><linearGradient id="${p}t" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e3e7ef"/></linearGradient></defs>
+      <rect x="1" y="1.4" width="58" height="2" rx="1" fill="#8d5a3b" stroke="#5d3a24" stroke-width=".4"/>
+      <circle cx="1.6" cy="2.4" r="1.6" fill="#5d3a24"/><circle cx="58.4" cy="2.4" r="1.6" fill="#5d3a24"/>
+      ${teeSvg(p, 1.4, "a", "")}${teeSvg(p, 30.6, "b", "b")}`,
+    // 💍 100일 액자 — 두 사람의 대표 포켓몬이 마주 보고 선 사진(그림이 오기 전엔 몬스터볼 둘)
+    cframe: (p) => `<defs><linearGradient id="${p}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b3"/><stop offset=".45" stop-color="#e0b23a"/><stop offset="1" stop-color="#9c7a10"/></linearGradient>
+      <linearGradient id="${p}s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd6e4"/><stop offset="1" stop-color="#fff3d6"/></linearGradient>
+      <clipPath id="${p}c"><rect x="2.8" y="2.8" width="27.6" height="24.8"/></clipPath></defs>
+      <rect x="1.2" y="1.6" width="32.4" height="37.6" rx="1.4" fill="#000" opacity=".2"/>
+      <rect x=".4" y=".4" width="32.4" height="37.4" rx="1.4" fill="url(#${p}g)" stroke="#7a5c0a" stroke-width=".5"/>
+      <rect x="2.8" y="2.8" width="27.6" height="24.8" fill="url(#${p}s)" stroke="#9c7a10" stroke-width=".45"/>
+      <path d="M2.8 21.4 Q16.6 19.4 30.4 21.4 V27.6 H2.8 Z" fill="#a5d6a7"/>
+      <g clip-path="url(#${p}c)">
+        <g class="cp-fa">${svgBall(10, 20.4, 3.8, "#e53935")}</g><g class="cp-fb">${svgBall(23.2, 20.4, 3.8, "#ff6fa5")}</g>
+        <image class="cp-a" style="display:none; image-rendering: pixelated"/><image class="cp-b" style="display:none; image-rendering: pixelated"/>
+      </g>
+      ${svgHeart(16.6, 6.2, .8, "#ff4f81", "#c2185b", "cf-heart cf-beat")}
+      <path d="M5.4 5.4 l.5 1.1 1.1 .5 -1.1 .5 -.5 1.1 -.5 -1.1 -1.1 -.5 1.1 -.5 Z M27.6 5 l.4 .9 .9 .4 -.9 .4 -.4 .9 -.4 -.9 -.9 -.4 .9 -.4 Z" fill="#fff"/>
+      <rect x="10" y="29.8" width="13.2" height="5.2" rx=".9" fill="#fff8e1" stroke="#9c7a10" stroke-width=".35"/>
+      <text x="16.6" y="33.8" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="4" fill="#c2185b">100</text>`,
+    cbench: (p) => `<defs><linearGradient id="${p}w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c8925a"/><stop offset="1" stop-color="#9a663a"/></linearGradient></defs>
+      <ellipse cx="29" cy="28.4" rx="26" ry="1.8" fill="#000" opacity=".22"/>
+      <rect x="6" y="19" width="2.6" height="9" rx=".5" fill="#6d4c2e"/><rect x="49.4" y="19" width="2.6" height="9" rx=".5" fill="#6d4c2e"/>
+      <rect x="8" y="5" width="2.2" height="13" fill="#8d5a33"/><rect x="47.8" y="5" width="2.2" height="13" fill="#8d5a33"/>
+      <rect x="10" y="8.6" width="13" height="2" rx=".6" fill="url(#${p}w)"/><rect x="35" y="8.6" width="13" height="2" rx=".6" fill="url(#${p}w)"/>
+      <rect x="10" y="12.4" width="13" height="2" rx=".6" fill="url(#${p}w)"/><rect x="35" y="12.4" width="13" height="2" rx=".6" fill="url(#${p}w)"/>
+      <rect x="6" y="3.6" width="46" height="2.8" rx="1.2" fill="url(#${p}w)" stroke="#6d4c2e" stroke-width=".4"/>
+      ${svgHeart(29, 11.6, 1.45, "#ff6f91", "#c2185b")}
+      <path d="M25.6 9.6 Q26.4 8.4 27.6 8.6" fill="none" stroke="#fff" stroke-width=".6" opacity=".7" stroke-linecap="round"/>
+      <rect x="3" y="16.8" width="52" height="4.2" rx="1.4" fill="url(#${p}w)" stroke="#6d4c2e" stroke-width=".45"/>
+      <rect x="3.6" y="17.3" width="50.8" height=".8" rx=".4" fill="#e0b080" opacity=".7"/>`,
+    carch: (p) => {
+      const cs = ["#ff6f91", "#ffb3c6", "#ffd54f", "#ff8a65"];
+      const arc = Array.from({ length: 13 }, (_, k) => { const a = (k / 12) * Math.PI; return [28 + Math.cos(a) * 21.5, 26 - Math.sin(a) * 21.5]; });
+      const post = [30, 37, 44, 51].flatMap((y, i) => [[6.5, y + (i % 2) * 2], [49.5, y + ((i + 1) % 2) * 2]]);
+      const leaves = [...arc, ...post].map(([x, y], i) => `<ellipse cx="${(x + (i % 2 ? 1.6 : -1.6)).toFixed(2)}" cy="${(y + 1.2).toFixed(2)}" rx="1.6" ry=".8" fill="${i % 3 ? "#66bb6a" : "#43a047"}" transform="rotate(${i % 2 ? 30 : -30} ${(x + (i % 2 ? 1.6 : -1.6)).toFixed(2)} ${(y + 1.2).toFixed(2)})"/>`).join("");
+      const flowers = [...arc, ...post].map(([x, y], i) => svgFlower(+x.toFixed(2), +y.toFixed(2), cs[i % 4], i % 3 ? 1.4 : 1.8)).join("");
+      return `<ellipse cx="28" cy="64.4" rx="26" ry="1.8" fill="#000" opacity=".22"/>
+      <path d="M6.5 60 V26 A21.5 21.5 0 0 1 49.5 26 V60" fill="none" stroke="#cbbfb5" stroke-width="4.4"/>
+      <path d="M6.5 60 V26 A21.5 21.5 0 0 1 49.5 26 V60" fill="none" stroke="#fffaf4" stroke-width="3"/>
+      ${leaves}${flowers}
+      <rect x="2" y="57.6" width="9" height="6.4" rx="1" fill="#bdbdbd" stroke="#8d8d8d" stroke-width=".4"/><rect x="45" y="57.6" width="9" height="6.4" rx="1" fill="#bdbdbd" stroke="#8d8d8d" stroke-width=".4"/>
+      ${svgHeart(28, 5.6, 1.25, "#ff4f81", "#c2185b", "cf-heart cf-beat")}`;
+    },
+  });
+
+  /*
+   * 💞 커플 액자 · 커플티에 넣을 대표 포켓몬 그림 — 메인이 data: 로 준다(석상과 같은 길). 그림이 있는 곳만 잘라
+   * full(온몸 — 액자) · face(위쪽 머리 — 커플티 하트)를 만든다. { key, full, fw, fh, face } | 불러오는 중 null
+   */
+  const arts = new Map();
+  function artOf(a) {
+    if (!a || !a.dexId) return null;
+    const key = a.dexId + (a.shiny ? ":s" : "");
+    const v = arts.get(key);
+    if (v !== undefined) return v instanceof Promise ? null : v;
+    arts.set(key, (async () => {
+      const src = await window.ptb.statueImage(a.dexId, Boolean(a.shiny)).catch(() => null);
+      const img = src && (await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; }));
+      arts.set(key, img ? cutArt(img, key) : null);
+      for (const Rm of rooms) for (const k of Rm.coin || []) if (k.art) drawCoin(k, frame);
+    })());
+    return null;
+  }
+  function cutArt(img, key) {
+    const W0 = img.naturalWidth, H0 = img.naturalHeight;
+    const [c, g] = canvas(W0, H0);
+    g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, W0, H0).data;
+    const on = (x, y) => d[(y * W0 + x) * 4 + 3] > 40;
+    let x0 = W0, y0 = H0, x1 = -1, y1 = -1;
+    for (let y = 0; y < H0; y++) for (let x = 0; x < W0; x++) if (on(x, y)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    if (x1 < 0) return null;
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    const cut = (x, y, w, h) => { const [o, og] = canvas(w, h); og.imageSmoothingEnabled = false; og.drawImage(c, x, y, w, h, 0, 0, w, h); return o.toDataURL(); };
+    return { key, full: cut(x0, y0, bw, bh), fw: bw, fh: bh };
+  }
+  /** 액자 · 커플티에 그림을 끼운다 — 그림이 오면 몬스터볼 · 빨간 하트를 감춘다 */
+  function coupleArt(k) {
+    for (const s of ["a", "b"]) {
+      const art = artOf(k.art && k.art[s]);
+      if (k.id === "cframe") {
+        const im = k.svg.querySelector(".cp-" + s), fb = k.svg.querySelector(".cp-f" + s);
+        if (!im) continue;
+        if (!art) { im.style.display = "none"; fb.style.display = ""; continue; }
+        if (im.dataset.k !== art.key) {
+          im.dataset.k = art.key;
+          const cx = s === "a" ? 10 : 23.2, sc = Math.min(14.4 / art.fw, 18.4 / art.fh), w = art.fw * sc, h = art.fh * sc;
+          im.setAttribute("href", art.full);
+          im.setAttribute("x", (cx - w / 2).toFixed(2)); im.setAttribute("y", (25.8 - h).toFixed(2));
+          im.setAttribute("width", w.toFixed(2)); im.setAttribute("height", h.toFixed(2));
+          // 둘이 마주 본다 — 그림은 왼쪽을 보니 방 주인(왼쪽)을 뒤집는다
+          if (s === "a") im.setAttribute("transform", `translate(${2 * cx} 0) scale(-1 1)`); else im.removeAttribute("transform");
+        }
+        im.style.display = ""; fb.style.display = "none";
+      } else {
+        const tee = k.svg.querySelector(".cp-t" + s);
+        if (!tee) continue;
+        // 하트 위 이름 — 넓으면 티 폭에 맞춰 눌러 담는다(한글 1 · 그 밖 0.6 글자 폭)
+        const nm = tee.parentNode.querySelector(".cp-n"), name = (k.names && k.names[s]) || "";
+        if (nm && nm.textContent !== name) {
+          nm.textContent = name;
+          const wide = [...name].reduce((n, ch) => n + (/[\u1100-\uffdc]/.test(ch) ? 1 : 0.6), 0) * 2.6;
+          if (wide > 9.4) { nm.setAttribute("textLength", "9.4"); nm.setAttribute("lengthAdjust", "spacingAndGlyphs"); } else { nm.removeAttribute("textLength"); nm.removeAttribute("lengthAdjust"); }
+        }
+        const im = tee.querySelector(".cp-img");
+        if (art && im.dataset.k !== art.key) {
+          // 온몸을 하트 안 칸에 맞춰 줄인다(가운데)
+          im.dataset.k = art.key;
+          const [hx, hy, hs] = TEE_HEART, sc = Math.min((TEE_BOX.w * hs) / art.fw, (TEE_BOX.h * hs) / art.fh), w = art.fw * sc, h = art.fh * sc;
+          im.setAttribute("href", art.full);
+          im.setAttribute("x", (hx - w / 2).toFixed(2)); im.setAttribute("y", (hy + TEE_BOX.dy * hs - h / 2).toFixed(2));
+          im.setAttribute("width", w.toFixed(2)); im.setAttribute("height", h.toFixed(2));
+        }
+        tee.querySelector(".cp-face").style.display = art ? "" : "none";
+        tee.querySelector(".cp-hf").style.display = art ? "none" : "";
+      }
+    }
+  }
+
   /** 0.25초마다 — 시계 바늘은 지금 시각, 석상은 돌 그림이 오면 끼운다 */
   const COIN_TICK = {
+    ctee: coupleArt,
+    cframe: coupleArt,
     clock(k) {
       const d = new Date(), h = ((d.getHours() % 12) + d.getMinutes() / 60) * 30, m = d.getMinutes() * 6 + d.getSeconds() * 0.1;
       k.svg.querySelector(".cl-h").setAttribute("transform", `rotate(${h.toFixed(1)} 13 13)`);
@@ -1628,6 +1825,10 @@
     at("healer", (x, y, w, h) => ({ x: cx(x + w + 8), y: cy(y + h + 3), face: 1 }));
     at("statue", (x, y, w, h) => ({ x: cx(x - 8), alt: cx(x + w + 8), y: cy(y + h + 5), cx: X(x + w / 2) }));
     at("masterball", (x, y, w, h) => ({ x: cx(x + w + 7), y: cy(y + h + 4), face: 1 }));
+    // 💞 커플 벤치 — 둘이 나란히 앉아 서로를 본다. 꽃 아치 — 아래로 지나가며 하트
+    at("cbench", (x, y, w, h) => ({ x: X(x + 17), y: Y(y + h - 9), z: (y + h) * 10 + 5, face: -1, pair: "cbench2" }));
+    if (pl.cbench) { const [x, y, w, h] = pl.cbench; s.cbench2 = { x: X(x + w - 17), y: Y(y + h - 9), z: (y + h) * 10 + 5, face: 1, pair: "cbench" }; }
+    at("carch", (x, y, w, h) => ({ x: cx(x + w / 2), y: cy(y + h + 1), spread: 2 }));
     return s;
   }
 
@@ -1682,7 +1883,7 @@
 
   function render(Rm, d) {
     Rm.data = d;
-    const key = JSON.stringify([d.kind, d.code, d.guildName, d.count, d.notice, d.hall, d.goal && [d.goal.total, d.goal.tiers], d.weekTop, d.badges, d.champ, d.theme, d.furni, d.statue, d.pos, d.dex && d.dex.seen, d.dex && d.dex.total, d.wins, d.graduated, d.lastGrad, d.trainer, period(d.theme)]);
+    const key = JSON.stringify([d.kind, d.code, d.guildName, d.count, d.notice, d.hall, d.goal && [d.goal.total, d.goal.tiers], d.weekTop, d.badges, d.champ, d.theme, d.furni, d.statue, d.pos, d.dex && d.dex.seen, d.dex && d.dex.total, d.wins, d.graduated, d.lastGrad, d.trainer, period(d.theme), d.rep, d.mate, (d.mons || [])[0] && d.mons[0].dexId]);
     if (key !== Rm.key) {
       Rm.key = key;
       if (d.kind === "hall") paintHall(Rm, d);
@@ -2328,8 +2529,12 @@
     layer.appendChild(base);
     layer.insertAdjacentHTML("beforeend", html.join(""));
     Rm.coin = [];
+    // 💞 커플 액자 · 커플티 — a 방 주인의 대표(방 사진의 첫 아이), b 커플 상대의 대표
+    const m0 = (d.mons || [])[0];
+    const art = { a: d.rep || (m0 && m0.dexId ? { dexId: m0.dexId, shiny: Boolean(m0.shiny) } : null), b: d.mate || null };
+    const names = { a: d.who || "", b: (d.mate && d.mate.nick) || "" }; // 👕 커플티 하트 위 — 방 주인 · 그가 정한 상대 애칭
     for (const c of layer.querySelectorAll(".rm-coin")) { // SVG 코인 가구 — 시계 · 석상만 타이머가 고친다
-      const k = { id: c.dataset.c, f: COIN[c.dataset.c], svg: c.querySelector("svg"), dexId: d.statue || null };
+      const k = { id: c.dataset.c, f: COIN[c.dataset.c], svg: c.querySelector("svg"), dexId: d.statue || null, art: c.dataset.c === "ctee" || c.dataset.c === "cframe" ? art : null, names: c.dataset.c === "ctee" ? names : null };
       Rm.coin.push(k);
       drawCoin(k, frame);
     }
@@ -2457,6 +2662,9 @@
     if (free("healer")) opts.push(["healer", 0.6]);
     if (sp.statue) opts.push(["statue", 0.5]);
     if (free("masterball")) opts.push(["masterball", 0.4]);
+    if (free("cbench")) opts.push(["cbench", 0.9]);
+    if (free("cbench2")) opts.push(["cbench2", busyAt(Rm, "cbench") ? 2.2 : 0.9]); // 한쪽에 누가 앉아 있으면 옆자리로 잘 간다
+    if (sp.carch) opts.push(["carch", 0.7]);
     if (!(Rm.scene && Rm.scene.hall)) opts.push(["sleep", nightish(Rm) ? 3.5 : 0.25]);
     let r = Math.random() * opts.reduce((n, o) => n + o[1], 0);
     const pick = opts.find((o) => (r -= o[1]) <= 0)[0];
@@ -2519,6 +2727,14 @@
       a.state = "watch"; a.t = rand(3, 5); a.face = toward();
       a.el.classList.remove("jump"); void a.el.offsetWidth; a.el.classList.add("jump");
       say(a, "첨벙!", 1600);
+    } else if (goal === "cbench" || goal === "cbench2") {
+      // 💞 나란히 앉는다 — 옆자리에도 누가 있으면 둘 다 하트
+      a.state = "sit"; a.t = rand(7, 13); a.x = s.x; a.y = s.y; a.z = s.z; a.face = s.face;
+      a.el.classList.add("sit");
+      const mate = [...a.R.actors.values()].find((b) => b !== a && b.at === s.pair);
+      if (mate) { say(a, "♥", 2200, "heart"); say(mate, "♥", 2200, "heart"); mate.t = Math.max(mate.t, rand(5, 8)); }
+    } else if (goal === "carch") {
+      a.state = "watch"; a.t = rand(2.5, 4); say(a, "♥", 1800, "heart");
     } else if (goal === "healer") {
       a.state = "watch"; a.t = rand(3, 4.5); a.face = s.face; a.el.classList.add("heal"); say(a, "띠링~♪", 2000, "heart");
     } else {
@@ -2641,7 +2857,7 @@
       .join("");
 
     $("rmFurni").innerHTML = R0.furni
-      .filter((f) => !f.coin || f.owned)
+      .filter((f) => !f.couple && (!f.coin || f.owned))
       .map((f) => `<div class="it${f.coin ? " coin" : ""}"><span class="ic">${f.icon}</span><span class="t">${f.name}<span>${f.desc}</span></span>${
         f.owned
           ? `<button data-toggle="${f.id}">${f.on ? "치우기" : "놓기"}</button>`
@@ -2650,6 +2866,7 @@
       .join("");
 
     renderCoins(R0);
+    renderCouple(R0);
 
     const dex = s.dex || { seen: 0, total: 0 };
     const next = BADGE_NOTE.find((n) => R0.wins < n);
@@ -2697,6 +2914,25 @@
       .join("");
   }
 
+  /** 💞 커플 기념 가구 — 사지 않는다. 기념일에 생기고, 헤어지면 없어진다(💞 칭호처럼) */
+  function renderCouple(R0) {
+    const list = R0.furni.filter((f) => f.couple);
+    const box = $("rmCouple");
+    if (!box) return;
+    const days = R0.coupleDays || 0;
+    const next = list.find((f) => !f.owned);
+    $("rmCoupleNote").textContent = !days
+      ? "방 탭 › 💞 커플을 맺으면 기념일마다 하나씩 생깁니다. 헤어지면 💞 칭호처럼 없어집니다"
+      : next
+        ? `💞 ${days}일째 · ${next.icon} ${next.name}까지 ${next.days - days}일 — 상대 방에도 같은 가구가 생깁니다`
+        : `💞 ${days}일째 · 커플 기념 가구를 다 받았습니다`;
+    box.innerHTML = list
+      .map((f) => `<div class="it couple${f.owned ? "" : " lock"}"><span class="ic">${f.icon}</span><span class="t">${f.name}${f.fresh ? ' <b class="new">NEW</b>' : ""}<span>${f.owned ? f.desc : `💞 ${f.days}일째에 생긴다 · ${f.desc}`}</span></span>${
+        f.owned ? `<button data-toggle="${f.id}">${f.on ? "치우기" : "놓기"}</button>` : `<span class="d">${f.days}일</span>`
+      }</div>`)
+      .join("");
+  }
+
   /** 한 번 더 눌러야 산다 — 코인은 비싸고 되팔 수 없다 */
   function sure(btn, label) {
     if (btn.dataset.sure === "1") return true;
@@ -2723,6 +2959,9 @@
       weekTop: R0.weekTop || 0,
       badges: R0.badges || 0,
       champ: R0.champ || 0,
+      rep: R0.rep || null, // 💞 커플 액자 · 커플티 — 내 대표
+      mate: R0.mate || null, // 💞 상대 대표(+ 커플티 애칭)
+      who: (s.friend && s.friend.trainer) || "", // 👕 커플티 — 내 이름
       trainer: window.ptbTitled(s.titles && s.titles.on, (s.friend && s.friend.trainer) || "나"), // 🎖️ 단 칭호를 이름 앞에
     };
   }
