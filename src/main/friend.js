@@ -110,10 +110,12 @@ function encodeTrade(mon, grown, trainer) {
         Math.round(grown),
         String(mon.ot || trainer || "").slice(0, 16),
         mon.caughtAt || null,
-        // 지닌 도구 — 1 변하지않는돌, 2 빛가림돌, 💎 메가스톤은 이름 그대로. 옛 앱은 1 만 알고 나머지는 넘어간다
-        mega.isStone(mon.hold) ? mon.hold : HOLDS.indexOf(mon.hold) + 1,
+        // 지닌 도구 — 1 변하지않는돌, 2 빛가림돌, 💎 메가스톤은 이름 그대로. 옛 앱은 1 만 알고 나머지는 넘어간다.
+        // 🌑 빛가림돌은 물건 칸과 따로라 맨 끝 칸(shade)에 싣는다. 물건 칸이 비었으면 옛 앱도 받게 여기에도 2 를 적는다
+        mega.isStone(mon.hold) ? mon.hold : mon.hold === "everstone" ? 1 : shadeOf(mon) ? 2 : 0,
         lvOf(mon, grown),
         mon.plus || 0, // ✨ 강화 +N — 옛 앱은 모르고 넘어간다(받으면 +0)
+        shadeOf(mon) ? 1 : 0, // 🌑 빛가림돌 — 메가스톤 · 변하지않는돌과 같이 지닐 수 있다
       ],
     ]),
   ).toString("base64url");
@@ -134,7 +136,7 @@ function decodeTrade(code) {
   }
   const [ver, , trainer, nonce, d] = arr || [];
   if (ver !== 1 || !Array.isArray(d) || typeof nonce !== "string") return { error: "이 앱이 모르는 형식의 코드입니다." };
-  const [line, nature, shiny, ivs, g, ability, eggMoves, tmMoves, grown, ot, caughtAt, hold, lv, plus] = d;
+  const [line, nature, shiny, ivs, g, ability, eggMoves, tmMoves, grown, ot, caughtAt, hold, lv, plus, shadeF] = d;
   const mon = { line, nature, shiny: Boolean(shiny), ivs, gender: GENDERS[g], ability, eggMoves, tmMoves };
   if (lv) mon.lvGrown = lv;
   // ✨ 강화 +N — 옛 앱이 만든 코드엔 없다
@@ -142,9 +144,11 @@ function decodeTrade(code) {
   if (plus) mon.plus = plus;
   const why = validate(mon, grown);
   if (why) return { error: "말이 안 되는 값이 들어 있습니다 — " + why };
-  const item = mega.isStone(hold) && mega.lineFits(poke.LINES[line].ids, hold) ? hold : HOLDS[hold - 1] || null;
-  if (item === "shade") mon.plain = true; // 받는 쪽이 모습을 그릴 때(이름 · 알림)
-  return { code: s, trainer: String(trainer || ""), nonce, mon, grown, ot: String(ot || trainer || ""), caughtAt: caughtAt || null, hold: item === "everstone", item };
+  const item0 = mega.isStone(hold) && mega.lineFits(poke.LINES[line].ids, hold) ? hold : HOLDS[hold - 1] || null;
+  const shade = item0 === "shade" || shadeF === 1; // 🌑 따로 실린 빛가림돌(옛 앱의 코드는 물건 칸에 2)
+  const item = item0 === "shade" ? null : item0; // 물건 칸 — 변하지않는돌 · 메가스톤
+  if (shade) mon.plain = true; // 받는 쪽이 모습을 그릴 때(이름 · 알림)
+  return { code: s, trainer: String(trainer || ""), nonce, mon, grown, ot: String(ot || trainer || ""), caughtAt: caughtAt || null, hold: item === "everstone", item, shade };
 }
 
 /**
@@ -188,8 +192,10 @@ const forgotOf = (mon, grown) => { const f = profile.cleanForgot(mon, grown); re
 
 /** 💎 친선 코드에 싣는 메가스톤 — 그 라인에 맞는 돌만. 메가진화를 꺼 두었으면(megaOff) 싣지 않는다 */
 const megaOf = (mon) => (!mon.megaOff && mega.isStone(mon.hold) && poke.LINES[mon.line] && mega.lineFits(poke.LINES[mon.line].ids, mon.hold) ? mon.hold : 0);
+/** 🌑 빛가림돌을 지녔나 — 물건 칸과 따로(m.shade). 옛 세이브 · 옛 코드는 물건 칸(hold)에 */
+const shadeOf = (mon) => Boolean(mon.shade || mon.hold === "shade");
 /** 빛가림돌을 지녀 마스터가 돼도 빛나지 않는 아이인가 */
-const plainOf = (mon) => (mon.plain || mon.hold === "shade" ? 1 : 0);
+const plainOf = (mon) => (mon.plain || shadeOf(mon) ? 1 : 0);
 
 /** 레벨용 성장량 — 모습보다 더 자랐을 때만 싣는다(돌을 지닌 아이). 아니면 0 */
 const lvOf = (mon, grown) => (mon.lvGrown > grown ? Math.round(mon.lvGrown) : 0);

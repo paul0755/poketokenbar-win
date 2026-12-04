@@ -587,8 +587,11 @@
       for (const ev of r.log) {
         if (ev.t === "move") {
           line(ev.text, "mv");
+          const zm = ev.move.z && !fast && window.ptbMegaCut; // ✨ Z기술 — 기술 이름 띠는 금테, 맞는 순간 큰 폭발(megacut.js zHit)
+          $("stage" + SIDE[ev.side]).classList.toggle("zmove", Boolean(ev.move.z));
           if (!fast) stages[ev.side].play(ev.move, { body: $("body" + SIDE[ev.side]), dir: DIR[ev.side], force: true });
-          await sleep(ev.move.damageClass === "status" ? 900 : 650);
+          if (zm) window.ptbMegaCut.zHit($("arena"), $("body" + SIDE[1 - ev.side]), ev.move.typeKey, ev.move.damageClass === "physical" ? 250 : 560);
+          await sleep(ev.move.damageClass === "status" ? 900 : zm ? 1050 : 650);
         } else if (ev.t === "hp") {
           const before = parseInt($("hpn" + SIDE[ev.side]).textContent, 10);
           if (ev.hp < before) hit(ev.side);
@@ -613,6 +616,16 @@
             const f = cur[ev.side];
             if (!f.nick) $("side" + SIDE[ev.side]).querySelector(".nm").textContent = (f.label || f.name).replace(f.name, ev.mega.name); // ✏️ 별명은 그대로
           }
+          if (ev.z && ev.side >= 0 && cur) {
+            // ✨ Z기술 — 메가진화 컷인과 같은 띠(megacut.js 의 z). 다음 사건이 그 기술
+            line(ev.text, "good");
+            if (!fast && window.ptbMegaCut) {
+              const zf = cur[ev.side];
+              const zu = zf.url || (byId[zf.id] && byId[zf.id].url) || $("body" + SIDE[ev.side]).querySelector("img").src; // 내 아이 그림은 박스 목록에 있다
+              await window.ptbMegaCut.play($("arena"), { to: zu, name: ev.z.name, label: `Z파워 ✦ ${ev.z.base}`, z: ev.z.typeKey, side: ev.side });
+              await window.ptbMegaCut.zCharge($("arena"), $("body" + SIDE[ev.side]), ev.z.typeKey); // 기운이 모여든다
+            }
+          }
           if (ev.transform && ev.side >= 0 && cur) {
             // 변신 — 상대의 모습을 빌린다. 내 쪽이면 상대의 뒷모습, 상대 쪽이면 내 앞모습
             const theirs = cur[ev.transform.side];
@@ -626,7 +639,7 @@
           }
           if (ev.ability && ev.side >= 0) abilityPop(ev.side, ev.ability); // ✨
           if (ev.weather !== undefined) setWx(ev.weather); // 🌦️
-          if (!ev.mega) line(ev.text, ev.ability ? "ab" : ev.side < 0 ? "sys" : ev.eff > 1 ? "good" : ev.eff < 1 ? "bad" : ""); // 메가는 컷인 앞에서 적었다
+          if (!ev.mega && !ev.z) line(ev.text, ev.ability ? "ab" : ev.side < 0 ? "sys" : ev.eff > 1 ? "good" : ev.eff < 1 ? "bad" : ""); // 메가 · Z는 컷인 앞에서 적었다
           await sleep(ev.side < 0 ? 300 : ev.mega ? 700 : 500);
         }
       }

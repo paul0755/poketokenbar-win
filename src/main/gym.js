@@ -60,6 +60,7 @@ function leaderMon(g, k) {
  * (Lv.100 여섯 마리 시뮬레이션에서 에이스가 늘 메가진화하면 0.91 → 0.52 로 떨어졌다).
  * 돌려주는 megaUsed — 내 쪽이 새로 메가진화한 횟수(에너지를 그만큼 쓴다).
  * mine[i].perm — 마스터라 늘 메가진화해 있다. 에너지 없이 메가인 채로 나온다(pre)
+ * ✨ Z기술 — 원작처럼 한 도전에 한 번. 내 쪽이 한 번 쓰면 다음 아이들은 쓰지 않는다
  */
 function challenge(mine, g, rng = Math.random, opts = {}) {
   const foe = g.team.map((_, k) => leaderMon(g, k));
@@ -69,13 +70,15 @@ function challenge(mine, g, rng = Math.random, opts = {}) {
   let mA = false, mB = false; // 지금 서 있는 아이가 메가진화해 있나
   let wx = null; // 🌦️ 이어지는 날씨 { w, wt } — 원작처럼 교체해도 남는다
   let used = 0;
+  let zA = false; // ✨ 내 쪽이 Z기술을 썼나
   const budget = opts.budget || 0;
   const carry = (e) => ({ hp: e.hp / e.max, status: e.status, stay: true }); // stay — 이어 서 있으니 나올 때 특성(위협 · 날씨)이 다시 움직이지 않는다
   while (i < mine.length && j < foe.length) {
     const spA = mine[i].mega ? (mA || mine[i].perm ? { form: mine[i].mega, pre: true } : used < budget ? { form: mine[i].mega } : null) : null;
     const spB = foe[j].mega && (mB || spA) ? { form: foe[j].mega, pre: mB } : null;
-    const r = battle.run(mine[i].mon, mine[i].grown, foe[j].mon, foe[j].grown, rng, { init: [stA, stB], mega: [spA, spB], field: wx });
+    const r = battle.run(mine[i].mon, mine[i].grown, foe[j].mon, foe[j].grown, rng, { init: [stA, stB], mega: [spA, spB], field: wx, zUsed: [zA, false] });
     if (!r) return null;
+    if (r.fighters[0].z) zA = true;
     if (spA && !spA.pre && r.fighters[0].mega) used++;
     rounds.push({ a: i, b: j, r });
     wx = r.winner != null ? r.field : null; // 둘 다 쓰러지면 새로 시작한다

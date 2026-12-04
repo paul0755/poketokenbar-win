@@ -8,6 +8,7 @@
  * 건 "어느 기술을 고르나"(AI)뿐이다.
  *
  * 💎 메가진화는 있다(mega.js) — opts.mega 로 받은 쪽이 첫 턴 전에 타입 · 능력치 · 특성을 바꾼다.
+ * ✨ Z기술도 있다 — 강화 +5 를 마친 아이가 한 판에 한 번(아래 "Z기술").
  *
  * ✨ 특성(ability.js)과 날씨도 있다. 1:1 에서 뜻이 있는 것(위협 · 부유 · 옹골참 · 쓱쓱 · 천하장사 …)만
  * 원작 숫자대로 넣었다. 교체 · 지닌 물건 · PP · 동료에 쓰는 특성은 효과가 없다. 날씨는 5턴(6세대).
@@ -23,7 +24,8 @@
 const profile = require("./profile");
 const mega = require("./mega");
 const AB = require("./ability");
-const poke = require("./world").pack; // 🌏 지금 세계의 종 데이터(포켓몬이면 pokemon.js 그대로)
+const world = require("./world");
+const poke = world.pack; // 🌏 지금 세계의 종 데이터(포켓몬이면 pokemon.js 그대로)
 
 const SPECIES = require("./species.json");
 const MOVES = require("./moves.json");
@@ -112,6 +114,7 @@ function fighter(mon, grown, level = null) {
     sleep: 0,
     confused: 0,
     flinch: false,
+    zReady: !world.isDigimon && (mon.plus || 0) >= Z_PLUS, // ✨ 강화 +5 — 한 판에 한 번 Z기술
   };
 }
 
@@ -403,6 +406,69 @@ function wantsWeather(me, foe, w) {
   return isType(me, mine) && !isType(foe, mine) && me.moves.some((m) => m.c !== "status" && typeK(m.t) === mine);
 }
 
+/* ---------------- ✨ Z기술 ---------------- */
+
+/*
+ * 원작(7세대)의 Z크리스탈 · Z링 대신 ✨ 강화 +5 — 다 강화한 아이가 한 판에 한 번 쓴다.
+ * 공격 기술 하나가 그 타입의 범용 Z기술로 바뀐다(이름은 한국어판 표기):
+ *   위력은 원래 기술의 위력으로 정한다(zPower) · 분류(물리/특수) · 타입 · 자속은 그대로
+ *   반드시 맞는다 · 연속기도 한 번 · 접촉하지 않는다 · 추가 효과 · 반동 · 흡수 · 우선도 없음
+ *   막는 특성(부유 · 저수 …) · 상성 0 · 옹골참에는 원작처럼 막힌다
+ * 변화 기술의 Z(Z파워 효과)는 없다. 메가진화한 아이는 쓰지 않는다 — 원작도 메가스톤과 Z크리스탈은 같이 못 지닌다.
+ *
+ * 사람이 고르는 대신 이럴 때 쓴다: 이 한 방으로 쓰러뜨리는데 고른 기술로는 못 할 때 · 상대의 다음 한 방에
+ * 쓰러질 것 같을 때 · 체력이 절반 이하일 때. 움직이지 못한 턴(잠듦 · 마비 …)이면 아꼈다가 다음 턴에 쓴다.
+ * 잡으려고 약하게 만들 때(gentle)는 쓰지 않는다. 난수 없이 정한다 — 친선 결투는 두 PC 가 같은 판을 돌린다.
+ */
+const Z_PLUS = 5;
+const Z_NAME = {
+  normal: "울트라대시어택", fighting: "전력무쌍격렬권", flying: "파이널다이브클래시", poison: "애시드포이즌딜리트",
+  ground: "라이징랜드오버", rock: "월즈엔드폴", bug: "절대포식회전참", ghost: "무한암야로의유인", steel: "초월나선연격",
+  fire: "다이내믹풀플레임", water: "슈퍼아쿠아토네이도", grass: "블룸샤인엑스트라", electric: "스파킹기가볼트",
+  psychic: "맥시멈사이브레이커", ice: "레이징지오프리즈", dragon: "얼티메이트드래곤번", dark: "블랙홀이클립스", fairy: "러블리스타임팩트",
+};
+/** 원래 위력 → Z 위력(7세대 표). 위력이 숫자로 안 오는 기술은 100 */
+const Z_TABLE = [[55, 100], [65, 120], [75, 140], [85, 160], [95, 175], [100, 180], [110, 185], [125, 190], [130, 195]];
+function zPower(p) {
+  if (!p) return 100;
+  const row = Z_TABLE.find(([hi]) => p <= hi);
+  return row ? row[1] : 200;
+}
+
+/** 기술 → Z기술(특성으로 바뀐 타입으로). 변화 기술이면 null */
+function zOf(me, mv0) {
+  const mv = moveAs(me, mv0);
+  const name = mv && mv.c !== "status" && Z_NAME[typeK(mv.t)];
+  if (!name) return null;
+  return { id: "z", n: name, t: mv.t, c: mv.c, p: zPower(mv0.p), a: null, pr: 0, z: true, base: mv0.n, skin: mv.skin };
+}
+
+/** 고른 기술로 이번에 깎을 것 같은 양(급소 · 난수 없이) */
+function guess(a, d, mv0) {
+  const mv = moveAs(a, mv0);
+  if (!mv || mv.c === "status" || absorbOf(a, d, mv)) return 0;
+  const hits = mv.hits ? (mv.hits[0] + mv.hits[1]) / 2 : 1;
+  return damage(a, d, mv, () => 0.5, false).amount * hits;
+}
+
+/** 이번 턴에 Z기술을 쓸까 — 쓰면 가장 세게 들어가는 Z기술, 아니면 null */
+function zPick(me, foe, pick) {
+  if (!me.zReady || me.zUsed || me.mega || me.hp <= 0 || foe.hp <= 0) return null;
+  let best = null;
+  let bestD = 0;
+  for (const mv0 of me.moves) {
+    const z = zOf(me, mv0);
+    if (!z || absorbOf(me, foe, z)) continue;
+    const d = damage(me, foe, z, () => 0.5, false).amount;
+    if (d > bestD) { best = z; bestD = d; }
+  }
+  if (!best) return null;
+  const finish = bestD >= foe.hp && (!pick || guess(me, foe, pick) < foe.hp);
+  const threat = foe.moves.some((m) => guess(foe, me, m) >= me.hp);
+  const pinch = me.hp * 2 <= me.maxHp;
+  return finish || threat || pinch ? best : null;
+}
+
 /* ---------------- 기술 고르기 ---------------- */
 
 /**
@@ -479,11 +545,13 @@ function choose(me, foe, rng, gentle = false) {
  *   { t: "info",  side, text }                    빗나감·상성·급소·랭크·상태이상
  *   { t: "faint", side, text }
  *   { t: "info",  side, mega:{key,id,name}, text } 💎 메가진화 — 화면은 3D 그림으로 바꾼다
+ *   { t: "info",  side, z:{name,typeKey,base}, text } ✨ Z기술 — 화면은 컷인을 띄운다. 다음 사건이 그 기술(move.z)
  *   { t: "info",  side, ability, text }            ✨ 특성이 움직였다 — 화면은 그쪽에 특성 이름 띠를 띄운다
  *   { t: "info",  side: -1, weather, text }        🌦️ 날씨가 바뀌었다(null 이면 그쳤다)
  *
  * opts.mega[i] = { form, pre } — i 쪽이 메가진화한다(form 은 mega.json 의 하나).
  * pre 면 이미 메가진화한 채로 나온다(체육관에서 이긴 아이가 다음 판으로 이어 갈 때) — 사건 없이.
+ * opts.zUsed[i] — i 쪽은 이미 Z기술을 썼다(체육관 연전 — 한 도전에 한 번).
  * opts.init[i].stay — 앞 판에서 이어 서 있다(체육관). 나올 때의 특성(위협 · 날씨 …)이 다시 움직이지 않는다.
  * opts.field = { w, wt } — 앞 판에서 이어지는 날씨와 남은 턴(체육관). 원작처럼 날씨는 교체해도 남는다.
  * 돌려주는 field 가 다음 판으로 넘길 날씨다(난기류는 델타스트림이 서 있을 때만).
@@ -509,6 +577,7 @@ function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
     if (sp.pre) { if (mega.evolve(F[i], sp.form)) F[i].megaPre = true; }
     else megaNow.push([i, sp.form]);
   });
+  (opts.zUsed || []).forEach((u, i) => { if (u && F[i]) F[i].zUsed = true; });
   const names0 = F.map((f) => f.name); // 나올 때 이름 — 이어 나온 메가는 메가 이름으로
   const ab0 = F.map((f) => f.ab); // 나올 때 특성 — 화면 이름 상자 옆에
   const field = { w: null, wt: 0, F };
@@ -800,9 +869,16 @@ function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
       }
     }
 
+    // ✨ Z기술 — 움직일 수 있을 때만 쓴 것으로 친다(잠들어 못 움직이면 다음에)
+    if (mv0.z) {
+      me.zUsed = true;
+      say({ t: "info", side: i, z: { name: mv0.n, typeKey: typeKey(mv0), base: mv0.base }, text: `${josa(nm(i), "은는")} Z파워를 몸에 둘렀다!` });
+      say({ t: "info", side: i, text: `${josa(mv0.base, "이가")} 전력의 Z기술이 되었다!` });
+    }
+
     let mv = moveAs(me, mv0);
     if (last) mv = { ...mv, last: true };
-    say({ t: "move", side: i, move: { name: mv.n, typeKey: typeKey(mv), damageClass: mv.c, power: mv.p }, text: `${nm(i)}의 ${mv.n}!` });
+    say({ t: "move", side: i, move: { name: mv.n, typeKey: typeKey(mv), damageClass: mv.c, power: mv.p, z: Boolean(mv.z) }, text: `${nm(i)}의 ${mv.n}!` });
 
     // 습기 — 자폭 · 대폭발을 누구도 못 쓴다
     if (AB.EXPLODE.has(mv.id)) {
@@ -874,9 +950,9 @@ function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
     }
 
     // 공격
-    const bond = !mv.hits && has(me, K.부자유친);
+    const bond = !mv.hits && !mv.z && has(me, K.부자유친); // Z기술은 한 번만
     const n = mv.hits ? (has(me, K.스킬링크) ? mv.hits[1] : mv.hits[0] + Math.floor(rng() * (mv.hits[1] - mv.hits[0] + 1))) : bond ? 2 : 1;
-    const touch = AB.contact(mv);
+    const touch = !mv.z && AB.contact(mv); // Z기술은 접촉하지 않는다
     let dealt = 0;
     let lastE = 1;
     let hitCount = 0;
@@ -933,7 +1009,7 @@ function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
     if (foe.hp > 0 && !sheer && !dust) {
       if (mv.ail && rng() * 100 < (mv.ac || 100) * grace) applyAilment(j, mv.ail, i);
       if (mv.fl && rng() * 100 < mv.fl * grace) flinch();
-      else if (!mv.fl && has(me, K.악취) && rng() < 0.1) flinch();
+      else if (!mv.fl && !mv.z && has(me, K.악취) && rng() < 0.1) flinch();
     }
     for (const [stat, ch] of mv.st || []) {
       const toSelf = statTarget(mv, ch) === "self";
@@ -982,6 +1058,11 @@ function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
   while (F[0].hp > 0 && F[1].hp > 0 && turn < MAX_TURNS) {
     turn++;
     const picks = [choose(F[0], F[1], rng, opts.gentle === 0), choose(F[1], F[0], rng, opts.gentle === 1)];
+    // ✨ Z기술 — 고른 기술 대신(한 판에 한 번). 고르기가 끝난 뒤라 난수 순서는 그대로다
+    for (const i of [0, 1]) {
+      const z = opts.gentle === i ? null : zPick(F[i], F[1 - i], picks[i]);
+      if (z) picks[i] = z;
+    }
     // 우선도 → (시간벌기) → 스피드 → 동률이면 동전. 짓궂은마음은 변화 기술의 우선도 +1
     const pr = (i) => {
       const p = picks[i];
@@ -1088,6 +1169,8 @@ function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
       id: f.id, name: names0[i], nick: f.nick || null, level: f.level, maxHp: f.maxHp, hp: hp0[i],
       ability: AB.name(ab0[i]) || null, // ✨ 나올 때 특성
       mega: f.mega ? { key: f.mega, id: f.megaId, name: f.megaName || f.name, pre: Boolean(f.megaPre), shiny: Boolean(f.shiny) } : null, // 💎 메가진화했나
+      z: Boolean(f.zUsed), // ✨ Z기술을 썼나(이 판 전에 썼어도)
+      zReady: Boolean(f.zReady), // ✨ 강화 +5 — Z기술을 쓸 수 있는 아이
     })),
     // 끝났을 때 상태. 야생은 이걸 들고 다음 결투·포획으로 간다
     end: F.map((f) => ({ hp: f.hp, max: f.maxHp, status: f.status })),
@@ -1100,4 +1183,4 @@ function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
 /** ⚔️ 레이드(raidbattle.js)가 빌리는 특성 · 날씨 도우미 — 여럿 대 하나도 같은 규칙으로 */
 const abil = { has, guard, moveAs, absorbOf, critChance, eff, effOf, ailGuardOf, dropGuardOf, weather, moveWeather, isType, WEATHER_KO, WEATHER_TURNS };
 
-module.exports = { run, fighter, effectiveness, damage, josa, MAX_TURNS, abil };
+module.exports = { run, fighter, effectiveness, damage, josa, MAX_TURNS, abil, Z_NAME, zPower };

@@ -66,3 +66,70 @@
 .mc-nm small { font: 800 2.7cqw/1 "Pretendard", "Malgun Gothic", sans-serif; letter-spacing: 1px; color: #ffe6ff; white-space: nowrap; }
 .mc-nm b { font: 900 7.4cqw/1.05 "Pretendard", "Malgun Gothic", sans-serif; font-style: italic; color: #fff; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
   text-shadow: 2px 0 0 #ff5ad0, -2px 0 0 #5ab4ff, 0 0 12px rgba(220, 140, 255, .9); }
+
+/* ✨ Z기술 — 같은 띠를 금빛 테두리 · 타입 색으로. 모습은 바뀌지 않으니 처음부터 보인다 */
+.mc-cut.z { --zc: #ffd84a; }
+.mc-cut.z .mc-band {
+  background: linear-gradient(90deg, rgba(14, 10, 4, .95), color-mix(in srgb, var(--zc) 45%, #1a1206) 30%, color-mix(in srgb, var(--zc) 30%, #0e0a04) 70%, rgba(14, 10, 4, .95));
+  border-image: linear-gradient(90deg, #ffd84a, var(--zc), #fff6c8, var(--zc), #ffd84a) 1;
+  box-shadow: 0 0 26px color-mix(in srgb, var(--zc) 70%, transparent); }
+.mc-cut.z .mc-ln { animation: mc-streak .16s linear infinite; }
+.mc-cut.z .mc-pic img.b.only { animation: none; opacity: 1; image-rendering: pixelated; filter: drop-shadow(0 0 5px #fff6c8) drop-shadow(0 0 14px var(--zc)); }
+.mc-cut.z .mc-orb { background: radial-gradient(circle, #fff 0 12%, #fff3b0 22%, color-mix(in srgb, var(--zc) 80%, transparent) 42%, color-mix(in srgb, var(--zc) 35%, transparent) 58%, transparent 70%); }
+.mc-cut.z .mc-flash { background: radial-gradient(circle at var(--fx, 28%) 50%, #fff 0 25%, color-mix(in srgb, var(--zc) 60%, #fff) 45%, rgba(255, 255, 255, 0) 75%); }
+.mc-cut.z .mc-nm small { color: #fff3c8; }
+.mc-cut.z .mc-nm b { font-size: 6.2cqw; text-shadow: 2px 0 0 var(--zc), -2px 0 0 #ffd84a, 0 0 12px color-mix(in srgb, var(--zc) 90%, transparent); }
+
+/* ✨ Z기술 — 모으기(.zc-*) · 맞는 순간(.zh-*). megacut.js 의 zCharge · zHit. --zc 는 타입 색, --s 는 그 아이 크기 */
+.zc-fx, .zh-fx { position: absolute; width: 0; height: 0; z-index: 15; pointer-events: none; }
+.zc-fx i, .zh-fx i { position: absolute; left: 0; top: 0; translate: -50% -50%; border-radius: 50%; }
+
+/* 모으기 — 고리 둘이 좁혀 오고, 알갱이가 가운데로 빨려 든다 */
+.zc-ring { width: calc(var(--s) * 2.2); aspect-ratio: 1; border: 3px solid #ffe27a; box-shadow: 0 0 14px var(--zc), inset 0 0 14px var(--zc); animation: zc-ring 820ms cubic-bezier(.5, 0, .9, .6) forwards; }
+.zc-ring.b { border-color: var(--zc); animation-delay: 160ms; opacity: 0; }
+@keyframes zc-ring { 0% { scale: 1; opacity: 0; } 15% { opacity: 1; } 100% { scale: .12; opacity: .2; } }
+.zc-dot { width: calc(var(--s) * .07); aspect-ratio: 1; background: radial-gradient(circle, #fff 0 30%, #ffe27a 50%, var(--zc) 75%, transparent); opacity: 0;
+  transform: rotate(var(--a)) translateX(calc(var(--s) * (1.05 + var(--k) * .18)));
+  animation: zc-dot 820ms ease-in forwards; animation-delay: calc(var(--k) * 90ms); }
+@keyframes zc-dot { 0% { opacity: 0; } 20% { opacity: 1; } 85% { opacity: 1; transform: rotate(calc(var(--a) + 70deg)) translateX(0); } 100% { opacity: 0; transform: rotate(calc(var(--a) + 80deg)) translateX(0); } }
+.zc-core { width: calc(var(--s) * .9); aspect-ratio: 1; background: radial-gradient(circle, rgba(255, 255, 255, .95) 0 15%, color-mix(in srgb, var(--zc) 70%, #ffe27a) 35%, transparent 68%);
+  mix-blend-mode: screen; animation: zc-core 820ms ease-in forwards; }
+@keyframes zc-core { 0% { scale: .2; opacity: 0; } 70% { scale: 1; opacity: .9; } 100% { scale: 1.25; opacity: 0; } }
+/* 쓰는 아이 — 금빛 테두리가 맥박 친다(기술이 끝날 때까지) */
+.scene .fbody.zglow img { animation: zglow 1.9s ease-out forwards; }
+@keyframes zglow {
+  0% { filter: none; }
+  20%, 70% { filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 6px #ffe27a) drop-shadow(0 0 12px var(--zc, #ffd84a)) brightness(1.15); }
+  100% { filter: none; }
+}
+
+/* 맞는 순간 — 장면 전체가 번쩍 */
+.zh-flash { position: absolute; inset: 0; z-index: 16; pointer-events: none;
+  background: radial-gradient(circle at 70% 35%, #fff 0 20%, color-mix(in srgb, var(--zc) 40%, #fff) 50%, color-mix(in srgb, var(--zc) 35%, transparent) 100%);
+  animation: zh-flash 1150ms ease-out forwards; }
+@keyframes zh-flash { 0% { opacity: 0; } 6% { opacity: .95; } 14% { opacity: .25; } 20% { opacity: .7; } 45%, 100% { opacity: 0; } }
+/* 폭발 — 하얀 속 · 타입 색 겉 */
+.zh-ball { width: calc(var(--s) * 1.6); aspect-ratio: 1; mix-blend-mode: screen;
+  background: radial-gradient(circle, #fff 0 18%, #fff6c8 28%, var(--zc) 48%, color-mix(in srgb, var(--zc) 40%, transparent) 62%, transparent 72%);
+  animation: zh-ball 1150ms cubic-bezier(.1, .8, .3, 1) forwards; }
+@keyframes zh-ball { 0% { scale: .1; opacity: 1; } 30% { scale: 1.15; opacity: 1; } 60% { scale: 1.35; opacity: .7; } 100% { scale: 1.6; opacity: 0; } }
+/* 충격파 셋 */
+.zh-wave { width: calc(var(--s) * 3); aspect-ratio: 1; border: calc(var(--s) * .06) solid var(--zc); box-shadow: 0 0 18px var(--zc), inset 0 0 10px #fff;
+  opacity: 0; animation: zh-wave 900ms ease-out forwards; }
+.zh-wave.b { border-color: #ffe27a; animation-delay: 120ms; }
+.zh-wave.c { border-color: #fff; border-width: 2px; animation-delay: 240ms; }
+@keyframes zh-wave { 0% { scale: .05; opacity: 1; } 100% { scale: 1; opacity: 0; } }
+/* 빛줄기 — 가운데에서 뻗어 나간다 */
+.zh-fx .zh-ray { width: calc(var(--s) * (1.3 + var(--k) * .35)); height: calc(var(--s) * .07); border-radius: 999px; translate: 0 -50%; transform-origin: 0 50%;
+  background: linear-gradient(90deg, #fff, var(--zc) 45%, transparent); opacity: 0;
+  rotate: var(--a); animation: zh-ray 700ms ease-out forwards; animation-delay: calc(var(--k) * 50ms); }
+@keyframes zh-ray { 0% { scale: 0 1; opacity: 1; } 40% { scale: 1 1; opacity: 1; } 100% { scale: 1.25 .3; opacity: 0; } }
+/* 장면이 크게 흔들린다(보통 기술의 .shake 보다 세고 길게). transform 은 기술 연출이 쓰니 translate 로 */
+.scene.zquake { animation: zquake 650ms linear; }
+@keyframes zquake {
+  0%, 100% { translate: 0 0; }
+  10% { translate: -9px 4px; } 20% { translate: 8px -6px; } 30% { translate: -7px -3px; } 40% { translate: 6px 5px; }
+  50% { translate: -5px 2px; } 60% { translate: 4px -3px; } 75% { translate: -2px 2px; } 90% { translate: 1px -1px; }
+}
+/* 기술 이름 띠 — 금테 */
+.scene .stage.zmove .moveTag { box-shadow: 0 0 0 2px #ffe27a, 0 0 10px rgba(255, 216, 74, .9); font-weight: 900; }

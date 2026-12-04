@@ -415,11 +415,13 @@ $("boxEnh").addEventListener("click", () => {
 
 /** 재료 후보 — 메인의 enhanceMats 와 같은 규칙(같은 라인 · 나 아님 · ♥ 아님 · 키우는 중 아님 · 결투 중 아님). 넣을 때 메인이 다시 본다 */
 function localMats(t, rows) {
-  return rows.filter((x) => x.line === t.line && x.id !== t.id && !x.fav && !x.active && !x.inDuel).map((x) => ({
+  // 자란 아이 · 키우는 중인 아이도 재료가 된다 — 성장의 절반을 중심 아이가 물려받는다(enh.gift)
+  return rows.filter((x) => x.line === t.line && x.id !== t.id && !x.fav && !x.inDuel).map((x) => ({
     id: x.id, name: x.name, stage: x.stage, shiny: x.shiny, graduated: x.graduated,
     level: x.profile ? x.profile.level : x.lv, ability: x.profile ? x.profile.ability : null, hidden: Boolean(x.profile && x.profile.abilityHidden),
     plus: (x.enh && x.enh.plus) || 0,
-    hold: x.stone ? "변하지않는돌" : x.shade ? "빛가림돌" : x.mega && x.mega.id ? x.mega.stone : null,
+    gift: (x.enh && x.enh.gift) || 0, active: Boolean(x.active),
+    hold: [x.stone ? "변하지않는돌" : x.mega && x.mega.id ? x.mega.stone : null, x.shade ? "빛가림돌" : null].filter(Boolean).join(" · ") || null,
   }));
 }
 
@@ -444,11 +446,11 @@ function renderEnhance(s) {
   const rows = s.box || [];
   const groups = enhGroups(rows);
   if (!groups.length) {
-    $("boxList").innerHTML = `<div class="enhlist"><div class="enhtop">강화할 수 있는 아이가 없습니다. 같은 라인의 아이가 둘 이상 있어야 합니다 — 알 · 야생에서 같은 종을 또 데려오면 여기에 나옵니다.<br>♥ 즐겨찾기 · 키우는 중인 아이는 재료가 되지 않습니다.</div></div>`;
+    $("boxList").innerHTML = `<div class="enhlist"><div class="enhtop">강화할 수 있는 아이가 없습니다. 같은 라인의 아이가 둘 이상 있어야 합니다 — 알 · 야생에서 같은 종을 또 데려오면 여기에 나옵니다.<br>♥ 즐겨찾기한 아이는 재료가 되지 않습니다.</div></div>`;
     return;
   }
   $("boxList").innerHTML = `<div class="enhlist">
-      <div class="enhtop">✨ 같은 라인의 아이를 넣으면 중심 아이가 강화됩니다(+1 ~ +5). 넣은 아이는 박스에서 떠납니다.<br>위에서 <b>중심</b>을 고르고, 아래에서 <b>재료</b>를 고르세요.</div>
+      <div class="enhtop">✨ 같은 라인의 아이를 넣으면 중심 아이가 강화됩니다(+1 ~ +5). 넣은 아이는 박스에서 떠나고, <b>🍼 그 아이 성장의 절반</b>을 중심 아이가 물려받습니다.<br>위에서 <b>중심</b>을 고르고, 아래에서 <b>재료</b>를 고르세요.</div>
       ${groups.map(({ line, mons, target }) => {
         const who = mons.filter((m) => m.enh.plus < m.enh.max || m.id === target.id).map((m) => `<button class="${m.id === target.id ? "on" : ""}" data-enhwho="${m.id}" data-line="${line}">${m.url ? `<img src="${m.url}" alt="">` : ""}${m.profile ? "Lv." + m.profile.level : m.stage}${m.enh.plus ? ` <em>+${m.enh.plus}</em>` : ""}${m.active ? " · 키우는 중" : ""}${m.fav ? " ♥" : ""}</button>`).join("");
         return `<div class="enhgrp">
@@ -507,7 +509,7 @@ function renderBox(s) {
         (m.isPet ? '<span class="tag pet">바탕화면</span>' : "") +
         (m.graduated ? '<span class="tag gr">졸업</span>' : "") +
         (m.boost > 0 ? '<span class="tag bo">2배</span>' : "") +
-        (m.enh && m.enh.plus ? `<span class="tag pl${m.enh.plus >= m.enh.max ? " mx" : ""}" title="✨ 강화 +${m.enh.plus}">+${m.enh.plus}</span>` : "") +
+        (m.enh && m.enh.plus ? `<span class="tag pl${m.enh.plus >= m.enh.max ? " mx" : ""}" title="✨ 강화 +${m.enh.plus}${m.enh.plus >= m.enh.max && zWorld() ? " — 결투에서 Z기술을 씁니다" : ""}">+${m.enh.plus}</span>` : "") +
         (m.stone ? '<span class="tag st" title="변하지않는돌을 지니고 있다">🪨</span>' : "") +
         (m.shade ? '<span class="tag st" title="빛가림돌을 지니고 있다 — 졸업해도 원래 색">🌑</span>' : "") +
         (m.profile && m.profile.moveNew ? `<span class="tag mvn" title="새로 배운 기술 ${m.profile.moveNew}개 — 상세 › 💿 기술 관리에서 넣는다">💿NEW</span>` : "") +
@@ -559,11 +561,14 @@ const ENH_STEPS = [
   ["💪", "개체값 31"],
   ["⭐", "전부 31"],
 ];
+/** ✨ Z기술 — 강화 +5 를 마친 아이가 결투에서 한 판에 한 번(battle.js). 포켓몬 세계에만 */
+const zWorld = () => !(lastStats && lastStats.world && lastStats.world.id === "digimon");
 function enhanceHtml(m, p, inline = null) {
   const e = m.enh;
   if (!e) return "";
   const done = e.plus >= e.max;
-  const steps = ENH_STEPS.map(([ic, lab], i) => {
+  const steps = ENH_STEPS.map(([ic, lab0], i) => {
+    const lab = i === 4 && zWorld() ? lab0 + " · Z기술" : lab0;
     const st = i < e.plus ? "on" : i === e.plus ? "nx" : "";
     return `<li class="${st}"><i>${i < e.plus ? "✓" : ic}</i><b>+${i + 1}</b><span>${lab}</span></li>`;
   }).join("");
@@ -582,7 +587,8 @@ function enhanceHtml(m, p, inline = null) {
       return `<button class="mc${pickId === x.id ? " sel" : ""}" data-enhpick="${x.id}" data-id="${m.id}">
           <span class="im">${img}</span>
           <b>${x.name}${x.shiny ? " ★" : ""}</b>
-          <small>${x.level ? "Lv." + x.level : x.stage}${x.plus ? " · +" + x.plus : ""}</small>
+          <small>${x.level ? "Lv." + x.level : x.stage}${x.plus ? " · +" + x.plus : ""}${x.active ? " · 키우는 중" : ""}</small>
+          ${x.gift ? `<small class="gf" title="넣으면 이 아이 성장의 절반을 중심 아이가 물려받습니다">🍼 +${fmt(x.gift)}</small>` : ""}
           <small class="ab">${x.ability ? x.ability + (x.hidden ? " (숨김)" : "") : "—"}</small>
         </button>`;
     }).join("");
@@ -590,7 +596,8 @@ function enhanceHtml(m, p, inline = null) {
     const confirm = sel
       ? `<div class="enhgo">
           <div><b>${sel.name}</b>${sel.level ? ` (Lv.${sel.level})` : ""}을(를) 넣으면 <b>+${e.plus + 1}</b> — ${e.next}.
-            <small>넣은 아이는 박스에서 떠납니다${sel.graduated ? " · 졸업 기록은 남습니다" : ""}${sel.hold ? ` · ${sel.hold}은(는) 가방으로` : ""}</small></div>
+            ${sel.gift ? `<br>🍼 성장의 절반 <b>${fmt(sel.gift)}</b>을 물려받습니다(진화할 수도 있습니다).` : ""}
+            <small>넣은 아이는 박스에서 떠납니다${sel.active ? " · 키우던 아이라 강화한 뒤엔 중심 아이를 키웁니다" : ""}${sel.graduated ? " · 졸업 기록은 남습니다" : ""}${sel.hold ? ` · ${sel.hold}은(는) 가방으로` : ""}</small></div>
           <span class="bt"><button class="go" data-enhgo="${m.id}">넣고 강화</button><button data-enhcancel="1">취소</button></span>
         </div>`
       : '<div class="enhhint">재료로 넣을 아이를 고르세요.</div>';
@@ -609,11 +616,11 @@ function enhanceHtml(m, p, inline = null) {
       <div class="eh"><b>✨ 강화</b><span class="lvl">+${e.plus}<small> / ${e.max}</small></span></div>
       <ol class="steps">${steps}</ol>
       ${done
-        ? '<div class="enhnext done">최대 강화입니다.</div>'
-        : `<div class="enhnext">다음 <b>+${e.plus + 1}</b> — ${e.next}</div>
+        ? `<div class="enhnext done">최대 강화입니다.${zWorld() ? " ✨ 결투에서 한 판에 한 번 <b>Z기술</b>을 씁니다(메가진화하면 쓰지 않습니다)." : ""}</div>`
+        : `<div class="enhnext">다음 <b>+${e.plus + 1}</b> — ${e.next}${e.plus + 1 === e.max && zWorld() ? ", 결투에서 한 판에 한 번 ✨ Z기술을 쓸 수 있다" : ""}</div>
            ${inline ? "" : e.mats
              ? `<button class="enhbtn${open ? " on" : ""}" data-enh="${m.id}">${open ? "재료 고르기 닫기" : `✨ 재료 넣고 강화하기 <small>같은 라인 ${e.mats}마리</small>`}</button>`
-             : '<div class="enhhint">같은 라인의 아이를 더 데려오면(알 · 야생) 재료로 넣을 수 있습니다. ♥ 즐겨찾기 · 키우는 중인 아이는 재료가 되지 않습니다.</div>'}`}
+             : '<div class="enhhint">같은 라인의 아이를 더 데려오면(알 · 야생) 재료로 넣을 수 있습니다. ♥ 즐겨찾기한 아이는 재료가 되지 않습니다.</div>'}`}
       ${picker}
       <div class="capcard">
         <div class="ct"><b>💊 특성캡슐</b><span>${e.caps}개</span>${capBtn}</div>
@@ -760,17 +767,20 @@ function profileHtml(p, m = {}, bag = [], stones = 0, shades = 0) {
   const boost = m.boost > 0 ? `<div class="boost">토큰 경험치 2배 — ${fmt(m.boost)} 남음</div>` : "";
   const rec = m.record && (m.record.w || m.record.l) ? ` · 전적 ${m.record.w}승 ${m.record.l}패` : "";
 
-  // 지닌 물건 — 변하지않는돌 · 빛가림돌 중 하나
+  // 지닌 물건 — 한 칸(변하지않는돌 · 💎 메가스톤 중 하나) + 🌑 빛가림돌(색만 지킨다 — 따로 같이 지닌다)
   const canShade = shades > 0 && !m.shiny; // 태어난 이로치는 가릴 수 없다
-  const hold = m.stone
+  const shadeRow = m.shade
+    ? `<div class="meta">🌑 <b>빛가림돌</b>을 지니고 있어 졸업해도 이로치로 바뀌지 않습니다. 성장 · 졸업 보상은 그대로입니다.${
+        m.stageKey === "master" ? "<br>지금 빼면 이로치로 빛납니다." : ""
+      }</div><div class="feed"><button data-stone="${m.id}" data-item="shade">빛가림돌 빼기</button></div>`
+    : canShade
+      ? `<div class="feed"><button data-stone="${m.id}" data-item="shade">🌑 빛가림돌 지니게 하기 (${shades}개)</button></div>`
+      : "";
+  const slot = m.stone
     ? `<div class="meta">🪨 <b>변하지않는돌</b>을 지니고 있어 진화하지 않습니다. 토큰은 그대로 쌓입니다.${
         m.evolveTo ? `<br>지금 빼면 바로 <b>${m.evolveTo}</b>(으)로 진화합니다.` : ""
       }</div><div class="feed"><button data-stone="${m.id}">돌 빼기</button></div>`
-    : m.shade
-      ? `<div class="meta">🌑 <b>빛가림돌</b>을 지니고 있어 졸업해도 이로치로 바뀌지 않습니다. 성장 · 졸업 보상은 그대로입니다.${
-          m.stageKey === "master" ? "<br>지금 빼면 이로치로 빛납니다." : ""
-        }</div><div class="feed"><button data-stone="${m.id}" data-item="shade">돌 빼기</button></div>`
-      : m.mega && m.mega.id
+    : m.mega && m.mega.id
         ? `<div class="meta">💎 <b>${m.mega.stone}</b>${eul(m.mega.stone).slice(m.mega.stone.length)} 지니고 있습니다. ${
             m.mega.perm
               ? `마스터라 늘 <b>${m.mega.form}</b>(으)로 메가진화해 있습니다 — 결투 · 바탕화면 펫 모두. ⚡ 에너지를 쓰지 않습니다.`
@@ -778,11 +788,13 @@ function profileHtml(p, m = {}, bag = [], stones = 0, shades = 0) {
                 ? `결투에 나가면 ⚡ 메가 에너지 하나로 <b>${m.mega.form}</b>(으)로 메가진화합니다. 마스터가 되면 늘 메가진화해 있습니다.`
                 : `${m.mega.form.replace(/^메가|[XY]$/g, "")}(으)로 진화하면 메가진화할 수 있습니다.`
           }</div><div class="feed"><button data-stone="${m.id}" data-item="${m.mega.id}">돌 빼기</button></div>`
-        : stones > 0 || canShade || (m.mega && m.mega.fits.length)
+        : stones > 0 || (m.mega && m.mega.fits.length)
           ? `<div class="feed">${stones > 0 ? `<button data-stone="${m.id}">🪨 변하지않는돌 지니게 하기 (${stones}개)</button>` : ""}${
-              canShade ? `<button data-stone="${m.id}" data-item="shade">🌑 빛가림돌 지니게 하기 (${shades}개)</button>` : ""
-            }${((m.mega && m.mega.fits) || []).map((x) => `<button data-stone="${m.id}" data-item="${x.id}">💎 ${x.name} 지니게 하기 (${x.n}개)</button>`).join("")}</div>`
-          : '<div class="meta">없음. 진화를 멈추려면 변하지않는돌, 졸업해도 원래 색으로 두려면 빛가림돌을 상점에서 사서 지니게 하세요.</div>';
+              ((m.mega && m.mega.fits) || []).map((x) => `<button data-stone="${m.id}" data-item="${x.id}">💎 ${x.name} 지니게 하기 (${x.n}개)</button>`).join("")}</div>`
+          : "";
+  const hold = slot || shadeRow
+    ? slot + shadeRow
+    : '<div class="meta">없음. 진화를 멈추려면 변하지않는돌, 졸업해도 원래 색으로 두려면 빛가림돌을 상점에서 사서 지니게 하세요.</div>';
 
   return `
     <div class="prof">

@@ -993,7 +993,7 @@ async function tradeInspect(code) {
     url: sp ? pathToFileURL(sp).href : null,
     evolvesTo: evo >= 0 ? poke.LINES[d.mon.line].names[evo + 1] : null,
     stone: Boolean(d.hold),
-    shade: d.item === "shade",
+    shade: Boolean(d.shade),
     used: (save.tradeReceived || []).includes(d.nonce),
     mine: (save.tradeSent || []).some((x) => x.code === d.code),
   };
@@ -1036,7 +1036,7 @@ function tradeReceive(code) {
     if (cap != null) Object.assign(m, { hold: "everstone", holdCap: cap, fed: Math.max(grown, lvGrown || 0) });
     else save.items = { ...(save.items || {}), everstone: stoneCount() + 1 };
   }
-  if (d.item === "shade") m.hold = "shade"; // 같이 온 빛가림돌 — 졸업해도 원래 색
+  if (d.shade) m.shade = true; // 🌑 같이 온 빛가림돌 — 졸업해도 원래 색(물건 칸과 따로)
   if (mega.isStone(d.item)) m.hold = d.item; // 💎 같이 온 메가스톤
   save.box.push(m);
   if (!save.seen.includes(m.line)) save.seen.push(m.line);
@@ -1134,7 +1134,7 @@ function guildTeamCode() {
   if (!m || isEggMon(m)) return "";
   const grown = box.effOf(m, growthSpeed());
   const p = profile.build(box.withLv(m, growthSpeed()), grown);
-  const key = [m.id, poke.stageFor(grown, m.line), p ? p.level : 0, (m.tmMoves || []).length, (m.moveSet || []).join("."), (m.moveForgot || []).join("."), m.nature, save.trainerName, m.hold || "", megaOn()].join("|");
+  const key = [m.id, poke.stageFor(grown, m.line), p ? p.level : 0, (m.tmMoves || []).length, (m.moveSet || []).join("."), (m.moveForgot || []).join("."), m.nature, save.trainerName, m.hold || "", m.shade ? "shade" : "", megaOn()].join("|");
   if (guildTeam.key !== key) guildTeam = { key, code: friend.encode(codeMon(m), grown, save.trainerName) };
   return guildTeam.code;
 }
@@ -1154,7 +1154,7 @@ function guildBenchCodes() {
     .sort((a, b) => b.lv - a.lv || b.grown - a.grown)
     .slice(0, RAID_LINEUP - 1);
   const rows = pick.map(({ m, grown, p }) => {
-    return { m, grown, key: [m.id, poke.stageFor(grown, m.line), p ? p.level : 0, (m.tmMoves || []).length, (m.moveSet || []).join("."), (m.moveForgot || []).join("."), m.nature, m.hold || ""].join("|") };
+    return { m, grown, key: [m.id, poke.stageFor(grown, m.line), p ? p.level : 0, (m.tmMoves || []).length, (m.moveSet || []).join("."), (m.moveForgot || []).join("."), m.nature, m.hold || "", m.shade ? "shade" : ""].join("|") };
   });
   const key = rows.map((x) => x.key).join(",") + "|" + save.trainerName + "|" + megaOn();
   if (guildBench.key !== key) guildBench = { key, codes: rows.map(({ m, grown }) => friend.encode(codeMon(m), grown, save.trainerName)) };
@@ -2266,7 +2266,7 @@ async function marketList({ id, price } = {}) {
   const name = poke.describe(box.effOf(m, growthSpeed()), m.line, poke.look(m)).name;
   const r = await guildCall(`/${save.guild.code}/market/list`, { ...auth(), mon: monPayload(m), price });
   if (!r.ok) return r;
-  if (m.hold === "shade" || mega.isStone(m.hold)) holdBack(m); // 빛가림돌 · 메가스톤은 몰에 실리지 않는다 — 가방으로(변하지않는돌은 같이 간다)
+  holdBack(m, true); // 빛가림돌 · 메가스톤은 몰에 실리지 않는다 — 가방으로(변하지않는돌은 같이 간다)
   removeMon(id); // 서버가 맡았다
   return { ok: true, message: `${battle.josa(name, "을를")} 🪙${price}에 올렸습니다. 7일 안에 안 팔리면 돌아옵니다` };
 }
@@ -2508,7 +2508,11 @@ function roomSet(patch = {}) {
   return { ok: true };
 }
 
-/* ---------------- 지니는 도구 — 변하지않는돌 · 빛가림돌 ---------------- */
+/*
+ * ---------------- 지니는 도구 — 변하지않는돌 · 💎 메가스톤 · 🌑 빛가림돌 ----------------
+ * 물건 칸(m.hold)은 하나 — 변하지않는돌이나 메가스톤. 빛가림돌은 색만 지키는 돌이라 따로(m.shade) 같이 지닌다.
+ * (0.24.0 까지는 빛가림돌도 물건 칸이었다 — loadSave 가 옮긴다)
+ */
 
 const stoneCount = () => (save.items && save.items.everstone) || 0;
 const shadeCount = () => (save.items && save.items.shade) || 0;
@@ -2516,11 +2520,18 @@ const HOLD_NAMES = { everstone: "변하지않는돌", shade: "빛가림돌" };
 /** 지닌 도구 이름 — 💎 메가스톤은 mega.json 에서 */
 const holdName = (item) => HOLD_NAMES[item] || (mega.stoneForm(item) || {}).stoneName || null;
 
-/** 지닌 도구를 가방으로 돌려 놓는다(팔기 · 놓아주기 · 몰). 아이에게서 떼지는 않는다 — 곧 박스에서 빠진다 */
-function holdBack(m) {
-  if (!m || !holdName(m.hold)) return;
-  save.items = { ...(save.items || {}), [m.hold]: ((save.items || {})[m.hold] || 0) + 1 };
+/**
+ * 지닌 도구를 가방으로 돌려 놓는다(팔기 · 놓아주기 · 몰 · 강화 재료). 아이에게서 떼지는 않는다 — 곧 박스에서 빠진다.
+ * loose — 몰: 변하지않는돌은 아이와 같이 가니 빛가림돌 · 메가스톤만
+ */
+function holdBack(m, loose = false) {
+  if (!m) return;
+  const add = (k) => { save.items = { ...(save.items || {}), [k]: ((save.items || {})[k] || 0) + 1 }; };
+  if (m.shade) add("shade");
+  if (holdName(m.hold) && !(loose && m.hold === "everstone")) add(m.hold);
 }
+/** 지닌 것 이름들 — "변하지않는돌 · 빛가림돌" */
+const heldNames = (m) => [holdName(m.hold), m.shade ? "빛가림돌" : null].filter(Boolean).join(" · ") || null;
 
 /* ---------------- ✨ 강화 · 💊 특성캡슐 (enhance.js) ---------------- */
 
@@ -2534,11 +2545,22 @@ function slotsOf(m) {
   return profile.abilitySlots(m.line, dex); // 진화해도 같은 종류의 칸 — 결투 · 상세와 같은 칸
 }
 
-/** 강화 재료가 될 수 있나 — 같은 라인의 다른 아이. ♥ · 키우는 중은 안 된다 */
+/**
+ * 강화 재료가 될 수 있나 — 같은 라인의 다른 아이. ♥ 즐겨찾기 · 결투 중은 안 된다.
+ * 자란 아이 · 키우는 중인 아이도 된다 — 넣으면 그 성장의 절반을 중심 아이가 물려받는다(ENH_INHERIT)
+ */
 const inDuel = (id) => Boolean(duel && (duel.ids || []).includes(id));
-const matOk = (t, x) => x.id !== t.id && x.line === t.line && !x.fav && x.id !== save.activeId && !inDuel(x.id);
+const matOk = (t, x) => x.id !== t.id && x.line === t.line && !x.fav && !inDuel(x.id);
 
-/** ✨ 강화 — target 에 같은 라인의 mat 을 넣는다. mat 은 박스에서 떠나고, 지닌 도구는 가방으로 */
+/** 재료가 남기는 성장 — 멈추지 않은 성장량(변하지않는돌을 지녔어도 쌓인 만큼)의 절반 */
+const ENH_INHERIT = 0.5;
+const inheritOf = (x) => Math.floor(box.effOf(x, growthSpeed(), true) * ENH_INHERIT);
+
+/**
+ * ✨ 강화 — target 에 같은 라인의 mat 을 넣는다. mat 은 박스에서 떠나고, 지닌 도구는 가방으로.
+ * mat 성장의 절반은 target 이 물려받는다(사탕처럼 fed 로 — 난이도를 다시 타지 않는다). 그래서 진화 · 졸업할 수도 있다.
+ * 키우던 아이를 넣으면 중심 아이를 이어서 키운다.
+ */
 function enhanceMon(targetId, matId) {
   if (world.isDigimon) return { ok: false, reason: "강화는 포켓몬 세계에만 있습니다" };
   const t = box.find(save.box, targetId);
@@ -2546,22 +2568,36 @@ function enhanceMon(targetId, matId) {
   if (!t || !x) return { ok: false, reason: "없는 아이입니다" };
   if (x.id === t.id || x.line !== t.line) return { ok: false, reason: "같은 라인의 다른 아이만 넣을 수 있습니다" };
   if (x.fav) return { ok: false, reason: "즐겨찾기한 아이는 재료로 쓸 수 없습니다. ♥ 를 먼저 풀어 주세요" };
-  if (x.id === save.activeId) return { ok: false, reason: "키우는 중인 아이는 재료로 쓸 수 없습니다" };
   if (inDuel(x.id)) return { ok: false, reason: "결투 중인 아이는 재료로 쓸 수 없습니다" };
   if ((t.plus || 0) >= enhance.PLUS_MAX) return { ok: false, reason: `이미 +${enhance.PLUS_MAX} 입니다` };
   const r = enhance.step(t, slotsOf(t));
   if (!r) return { ok: false, reason: "강화하지 못했습니다" };
   const tName = poke.describe(box.effOf(t, growthSpeed()), t.line, poke.look(t)).name;
   const xName = poke.describe(box.effOf(x, growthSpeed()), x.line, poke.look(x)).name;
+  // 🍼 성장 절반 물려받기 — 넣기 전 모습과 견주어 진화했으면 알린다
+  const gift = inheritOf(x);
+  const before = poke.describe(box.effOf(t, growthSpeed()), t.line, poke.look(t));
+  if (gift > 0) t.fed = (t.fed || 0) + gift;
+  const tEff = box.effOf(t, growthSpeed());
+  const after = poke.describe(tEff, t.line, poke.look(t));
+  recordStage(t, tEff);
+  checkGraduation(t, tEff);
+  const wasActive = save.activeId === x.id;
   holdBack(x);
   save.box = save.box.filter((m) => m.id !== x.id);
   save.petIds = save.petIds.filter((id) => id !== x.id);
+  if (wasActive) save.activeId = t.id; // 키우던 아이가 들어갔으면 중심 아이를 이어서 키운다
   destroyPet(x.id);
   writeSave();
   syncPets();
   refresh(true);
   pushDex();
-  return { ok: true, plus: r.plus, notes: r.notes, message: `✨ ${tName} 강화 +${r.plus} — ${r.notes.join(" · ")} (${xName}은(는) 떠났습니다)` };
+  const extra = [
+    gift > 0 ? `${xName}의 성장 절반 ${fmt(gift)}을 물려받았습니다` : `${xName}은(는) 떠났습니다`,
+    after.name !== before.name ? `${before.name} → ${after.name}(으)로 진화!` : "",
+    wasActive ? `이제 ${battle.josa(after.name, "을를")} 키웁니다` : "",
+  ].filter(Boolean);
+  return { ok: true, plus: r.plus, notes: r.notes, gift, message: `✨ ${tName} 강화 +${r.plus} — ${r.notes.join(" · ")} · ${extra.join(" · ")}` };
 }
 
 /** 💊 특성캡슐 — 좋은 특성 중 하나로 랜덤. 바꿀 게 없으면 캡슐을 쓰지 않는다 */
@@ -2592,7 +2628,8 @@ function enhanceView(m) {
   // +3 전이라 후보에서 빠진 좋은 숨겨진 특성 — "+3 이면 이것도"라고 알려 준다
   const lockedHidden = plus < 3 ? slots.filter((a, i) => a.hidden && i !== (m.ability ?? 0) && AB.good(a.id)).map((a) => AB.name(a.id)) : [];
   const capItem = SHOP_ALL.find((x) => x.id === "ab-capsule");
-  return { plus, max: enhance.PLUS_MAX, next: plus < enhance.PLUS_MAX ? enhance.NEXT[plus + 1] : null, mats, caps: capCount(), capPrice: capItem ? priceOf(capItem.cost) : null, capOk: pool.length > 0, capPool, lockedHidden };
+  return { plus, max: enhance.PLUS_MAX, next: plus < enhance.PLUS_MAX ? enhance.NEXT[plus + 1] : null, mats, gift: inheritOf(m), // 🍼 재료로 넣으면 물려줄 성장
+    caps: capCount(), capPrice: capItem ? priceOf(capItem.cost) : null, capOk: pool.length > 0, capPool, lockedHidden };
 }
 
 /** ✨ 재료로 넣을 수 있는 아이들(상세에서 고르는 목록) */
@@ -2603,7 +2640,7 @@ function enhanceMats(id) {
     const e = box.effOf(x, growthSpeed());
     const d = poke.describe(e, x.line, poke.look(x));
     const p = profile.build(box.withLv(x, growthSpeed()), e);
-    return { id: x.id, name: d.name, stage: d.stage.label, level: p ? p.level : null, ability: p ? p.ability : null, hidden: Boolean(p && p.abilityHidden), ivTotal: p ? p.ivTotal : null, shiny: Boolean(x.shiny), graduated: Boolean(x.graduatedAt), plus: x.plus || 0, hold: holdName(x.hold) || null };
+    return { id: x.id, name: d.name, stage: d.stage.label, level: p ? p.level : null, ability: p ? p.ability : null, hidden: Boolean(p && p.abilityHidden), ivTotal: p ? p.ivTotal : null, shiny: Boolean(x.shiny), graduated: Boolean(x.graduatedAt), plus: x.plus || 0, hold: heldNames(x), gift: inheritOf(x), active: x.id === save.activeId };
   });
 }
 
@@ -2615,7 +2652,7 @@ function enhanceMats(id) {
  * 자란다 — 진화 알림은 평소처럼 refresh 가 띄운다.
  *
  * 빛가림돌(shade) — 성장은 그대로. 마스터(졸업)가 돼도 이로치로 바뀌지 않을 뿐이다(pokemon.look).
- * 졸업 기록 · 사탕 보상도 그대로다. 태어난 이로치는 가릴 수 없다.
+ * 졸업 기록 · 사탕 보상도 그대로다. 태어난 이로치는 가릴 수 없다. 물건 칸과 따로(m.shade) — 메가스톤 · 변하지않는돌과 같이 지닌다.
  */
 /**
  * 💿 기술 관리 — 결투 · 펫이 쓸 기술을 넷까지 고른다(profile.movePool 가운데서). ids 가 비었거나 null 이면 자동으로
@@ -2698,6 +2735,28 @@ function toggleStone(id, item = "everstone") {
   const form = mega.stoneForm(item);
   const base = form ? form.name.replace(/^메가|[XY]$/g, "") : ""; // 메가리자몽X → 리자몽
 
+  // 🌑 빛가림돌 — 물건 칸과 따로. 지녔으면 빼고, 아니면 지니게 한다
+  if (item === "shade") {
+    if (m.shade) {
+      delete m.shade;
+      save.items.shade = shadeCount() + 1;
+      const after = now();
+      writeSave();
+      refresh(true);
+      pushShop();
+      return { ok: true, message: after.isShiny && !before.isShiny ? `빛가림돌을 뺐다 — ${battle.josa(name, "이가")} 이로치로 빛난다!` : `${name}에게서 빛가림돌을 뺐습니다` };
+    }
+    if (m.shiny) return { ok: false, reason: `${battle.josa(name, "은는")} 태어날 때부터 이로치라 빛가림돌로 가릴 수 없습니다` };
+    if (!shadeCount()) return { ok: false, reason: "빛가림돌이 없습니다. 상점에서 살 수 있습니다" };
+    if (!poke.stageFor(box.effOf(m, growthSpeed()))) return { ok: false, reason: "알에게는 지니게 할 수 없습니다" };
+    m.shade = true;
+    save.items.shade = shadeCount() - 1;
+    writeSave();
+    refresh(true);
+    pushShop();
+    return { ok: true, message: before.isShiny ? `${battle.josa(name, "이가")} 빛가림돌을 지녔다 — 원래 색으로 돌아왔다` : `${battle.josa(name, "이가")} 빛가림돌을 지녔다. 졸업해도 이로치로 바뀌지 않습니다` };
+  }
+
   if (m.hold === item) {
     m.hold = null;
     m.holdCap = null;
@@ -2706,7 +2765,6 @@ function toggleStone(id, item = "everstone") {
     writeSave();
     refresh(true);
     pushShop();
-    if (item === "shade") return { ok: true, message: after.isShiny && !before.isShiny ? `빛가림돌을 뺐다 — ${battle.josa(name, "이가")} 이로치로 빛난다!` : `${name}에게서 빛가림돌을 뺐습니다` };
     if (form) return { ok: true, message: `${name}에게서 ${battle.josa(itemName, "을를")} 뺐습니다` };
     return { ok: true, message: after.name !== name ? `변하지않는돌을 뺐다 — ${battle.josa(name, "이가")} ${after.name}(으)로 진화했다!` : `${name}에게서 변하지않는돌을 뺐습니다` };
   }
@@ -2726,16 +2784,6 @@ function toggleStone(id, item = "everstone") {
     pushShop();
     const ready = before.dexId === form.dex;
     return { ok: true, message: ready ? `${battle.josa(name, "이가")} ${battle.josa(itemName, "을를")} 지녔다 — 결투에 나가면 ${form.name}(으)로 메가진화합니다` : `${battle.josa(name, "이가")} ${battle.josa(itemName, "을를")} 지녔다. ${base}(으)로 진화하면 메가진화할 수 있습니다` };
-  }
-
-  if (item === "shade") {
-    if (m.shiny) return { ok: false, reason: `${battle.josa(name, "은는")} 태어날 때부터 이로치라 빛가림돌로 가릴 수 없습니다` };
-    m.hold = "shade";
-    save.items.shade = shadeCount() - 1;
-    writeSave();
-    refresh(true);
-    pushShop();
-    return { ok: true, message: before.isShiny ? `${battle.josa(name, "이가")} 빛가림돌을 지녔다 — 원래 색으로 돌아왔다` : `${battle.josa(name, "이가")} 빛가림돌을 지녔다. 졸업해도 이로치로 바뀌지 않습니다` };
   }
 
   const cap = poke.stoneCap(m.line, eff);
@@ -2762,7 +2810,7 @@ const SHOP_ALL = [
   { id: "rare-candy", name: "이상한사탕", cost: 1, desc: "키우는 아이를 1000만 만큼 자라게 한다", icon: "🍬" },
   { id: "mint", name: "민트", cost: 2, desc: "성격만 다시 뽑는다. 키우던 건 그대로", icon: "🌿" },
   { id: "everstone", name: "변하지않는돌", cost: 3, desc: "지닌 아이는 진화하지 않는다. 박스 › 상세에서 지니게 하거나 뺀다. 빼면 돌아온다", icon: "🪨" },
-  { id: "shade", name: "빛가림돌", cost: 3, desc: "지닌 아이는 졸업(마스터)해도 이로치로 바뀌지 않는다. 태어난 이로치는 그대로. 박스 › 상세에서 지니게 하거나 뺀다", icon: "🌑" },
+  { id: "shade", name: "빛가림돌", cost: 3, desc: "지닌 아이는 졸업(마스터)해도 이로치로 바뀌지 않는다. 태어난 이로치는 그대로. 메가스톤 · 변하지않는돌과 같이 지닐 수 있다. 박스 › 상세에서 지니게 하거나 뺀다", icon: "🌑" },
   { id: "ab-capsule", name: "특성캡슐", cost: 20, desc: "쓰면 그 아이의 특성이 그 종의 좋은 특성(결투에서 효과가 있는 것) 중 하나로 랜덤으로 바뀐다. 숨겨진 특성은 강화 +3 이상만. 박스 › 상세의 ✨ 강화 카드에서 쓴다", icon: "💊" },
   { id: "tm", name: "기술머신", cost: 3, desc: "키우는 아이에게 어울리는 기술머신 기술 하나를 가르친다 — 자기 타입 · 강한 쪽 공격 · 아직 없는 타입부터. 쓸 기술은 박스 › 상세 › 기술 관리에서 고른다", icon: "💿" },
   { id: "great-ball", name: "슈퍼볼 3개", cost: 1, desc: "야생 포켓몬이 1.5배 잘 잡힌다", icon: "🔵", ball: "great" },
@@ -3033,6 +3081,8 @@ function loadSave() {
   if (!save.maxStage || typeof save.maxStage !== "object") save.maxStage = {};
   if (!Array.isArray(save.box)) save.box = [];
   if (!Array.isArray(save.petIds)) save.petIds = [];
+  // 🌑 빛가림돌이 물건 칸에서 나왔다(메가스톤 · 변하지않는돌과 같이 지닌다) — 옛 세이브의 hold: "shade" 를 m.shade 로
+  for (const m of save.box) if (m && m.hold === "shade") { m.hold = null; m.shade = true; }
   // 0.13.1 은 야생 아이를 한 칸 더 키워 넣었다(baby → mid) — 옛 아이는 그 차이만큼 더해 주고(wildMid),
   // 새로 잡은 아이는 mid 성장량으로 넣었다. 잘못 알아들은 것이었다: 니드런은 니드런으로 나오고 잡혀야 한다.
   // "알에서 부화를 기다리는 것처럼" 보이던 건 단계 이름("부화") 탓이었다 — 이제 첫 모습은 "1차 진화"다.
@@ -3592,7 +3642,7 @@ async function buildStats() {
         sellPrice: poke.shopPrice(m.line, e, m.shiny), // 상점에 팔면 받을 코인(서버가 다시 센다)
         // 변하지않는돌. evolveTo — 지금 빼면 무엇으로 진화하나(쌓인 토큰이 문턱을 넘었을 때만)
         stone: m.hold === "everstone",
-        shade: m.hold === "shade", // 빛가림돌 — 졸업해도 원래 색
+        shade: Boolean(m.shade), // 🌑 빛가림돌 — 졸업해도 원래 색(물건 칸과 따로)
         mega: await megaBox(m, d), // 💎 지닌 메가스톤 · 지금 메가진화할 수 있나 · 펫 메가 그림
         evolveTo: (() => {
           if (m.hold !== "everstone") return null;

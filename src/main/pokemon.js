@@ -411,6 +411,6 @@ async function spriteWithFallback(mon, cacheDir, kind) {
  * describe 에 넘길 모습 옵션 — 태어난 이로치인가, 빛가림돌을 지녀 마스터가 돼도 빛나지 않나.
  * 박스의 아이는 hold 로, 코드로 받은 아이는 plain 으로 온다.
  */
-const look = (m) => ({ shiny: Boolean(m && m.shiny), plain: Boolean(m && (m.plain || m.hold === "shade")) });
+const look = (m) => ({ shiny: Boolean(m && m.shiny), plain: Boolean(m && (m.plain || m.shade || m.hold === "shade")) }); // 🌑 빛가림돌(m.shade · 옛 세이브는 hold)
 
 module.exports = { look, STAGES, TWO_STAGE_MASTER, stagesOf, isTwoStage, LINES, NATURES, RARITY, SHINY_BASE, rarityOf, rollChance, roll, rollAtLeast, rollWild, rollLegend, isSingle, shopPrice, rollShiny, rollNature, stageFor, isMaster, stoneCap, progress, describe, evolutionTree, spritePath, spriteWithFallback };
