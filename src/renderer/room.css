@@ -355,6 +355,10 @@ body.rm-tags-on .rm-room:not([data-theme="hall"]) .rm-tag { opacity: 1; }
 .gd-rank .row .no { font-weight: 800; color: var(--muted); text-align: center; }
 .gd-rank .row:first-of-type .no { color: var(--accent); }
 .gd-rank .row .nm { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 칭호는 이름 바로 위에 — 이름 칸이 좁아도 이름이 잘리지 않게 */
+.gd-rank .row .nm .tl { display: block; overflow: hidden; text-overflow: ellipsis; line-height: 1; margin-bottom: 2px; }
+.gd-rank .row .nm .tl .ttl { font-size: 9.5px; margin-right: 0; vertical-align: 0; }
+.gd-rank .row .nm .tn { display: block; overflow: hidden; text-overflow: ellipsis; }
 .gd-rank .row .bar { position: relative; height: 7px; background: #2b2e37; border-radius: 99px; overflow: hidden; }
 .gd-rank .row .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--blue); border-radius: 99px; }
 .gd-rank .row .bar i.b { background: linear-gradient(90deg, #ff7a18, #ffb347); }

@@ -75,7 +75,7 @@
     const rows = rk.ranked
       .map((r, i) => `<div class="row${r.m.me ? " me" : ""}">
           <span class="no">${i + 1}</span>
-          <span class="nm">${window.ptbTitleHtml(r.m.title)}${esc(r.m.trainer)}${rk.icons && rk.icons(r.m.id) ? ` <i class="tt" title="지난주 칭호">${rk.icons(r.m.id)}</i>` : ""}</span>
+          <span class="nm">${r.m.title && window.ptbTitle(r.m.title) ? `<span class="tl">${window.ptbTitleHtml(r.m.title)}</span>` : ""}<span class="tn">${esc(r.m.trainer)}${rk.icons && rk.icons(r.m.id) ? ` <i class="tt" title="지난주 칭호">${rk.icons(r.m.id)}</i>` : ""}</span></span>
           <span class="bar"><i style="width:${Math.round((r.week / max) * 100)}%"></i><i class="b" style="width:${Math.round((r.burn / max) * 100)}%"></i></span>
           <span class="v">${fmt(r.week)}</span>
           <span class="sub">오늘 ${fmt(r.today)}${r.burn ? ` · 🔥 ${fmt(r.burn)}` : ""}</span>
