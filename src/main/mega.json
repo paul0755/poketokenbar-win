@@ -52,5 +52,7 @@
   {"key":"meganium","id":10282,"dex":154,"name":"메가메가니움","stone":"meganium","stoneName":"메가니움나이트","types":[12,18],"base":[80,92,115,143,115,80],"ability":310},
   {"key":"feraligatr","id":10283,"dex":160,"name":"메가장크로다일","stone":"feraligatr","stoneName":"장크로다일나이트","types":[11,16],"base":[85,160,125,89,93,78],"ability":309},
   {"key":"skarmory","id":10284,"dex":227,"name":"메가무장조","stone":"skarmory","stoneName":"무장조나이트","types":[9,3],"base":[65,140,110,40,100,110],"ability":242},
-  {"key":"emboar","id":10286,"dex":500,"name":"메가염무왕","stone":"emboar","stoneName":"염무왕나이트","types":[10,2],"base":[110,148,75,110,110,75],"ability":104}
+  {"key":"emboar","id":10286,"dex":500,"name":"메가염무왕","stone":"emboar","stoneName":"염무왕나이트","types":[10,2],"base":[110,148,75,110,110,75],"ability":104},
+  {"key":"kyogre-primal","id":10077,"dex":382,"name":"원시가이오가","stone":"kyogre","stoneName":"쪽빛구슬","types":[11],"base":[100,150,90,180,160,90],"ability":189,"primal":true},
+  {"key":"groudon-primal","id":10078,"dex":383,"name":"원시그란돈","stone":"groudon","stoneName":"주홍구슬","types":[5,10],"base":[100,180,160,150,90,90],"ability":190,"primal":true}
 ]

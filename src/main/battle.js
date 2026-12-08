@@ -58,6 +58,16 @@ const WEATHER_STILL = {
   hail: "싸라기눈이 계속 내리고 있다.",
   wind: "수수께끼의 난기류가 계속 불고 있다.",
 };
+/**
+ * 🌊🌋 원시회귀의 날씨 — field.strong. 비 · 햇살과 같고(쓱쓱 · 엽록소 · 번개 …) 더해서 불꽃(강한 비) · 물(아주 강한 햇살)
+ * 공격이 사라진다. 그 아이가 서 있는 동안 끝나지 않고, 보통 날씨(잔비 · 비바라기 …)로 바뀌지 않는다.
+ * 원시회귀 · 델타스트림끼리는 서로 바꾼다(원작과 같다)
+ */
+const STRONG_KO = {
+  rain: ["강한 비가 내리기 시작했다!", "강한 비가 그쳤다!"],
+  sun: ["햇살이 아주 강해졌다!", "아주 강한 햇살이 원래대로 되돌아왔다!"],
+};
+const STRONG_STILL = { rain: "강한 비가 계속 내리고 있다.", sun: "햇살이 아주 강하다." };
 const WEATHER_TURNS = 5;
 
 /**
@@ -138,6 +148,17 @@ function weather(f) {
 
 /** 내가 쓰는 기술이 받는 날씨 — 💎 메가솔라는 날씨와 상관없이 햇살(Z-A 메가메가니움) */
 const moveWeather = (f) => (has(f, K.메가솔라) ? "sun" : weather(f));
+
+/** 🌊🌋 강한 날씨를 만드는 특성 */
+const STRONG_AB = { rain: K.시작의바다, sun: K.끝의대지 };
+/** 강한 날씨에 사라지는 공격이면 그 문장 — 날씨부정 · 에어록이 나와 있으면 사라지지 않는다 */
+function strongBlocks(me, mv) {
+  if (!me.field || !me.field.strong || mv.c === "status") return null;
+  const w = weather(me), tk = typeK(mv.t);
+  if (w === "rain" && tk === "fire") return "강한 비 때문에 불꽃타입의 공격이 사라졌다!";
+  if (w === "sun" && tk === "water") return "아주 강한 햇살 때문에 물타입의 공격이 증발했다!";
+  return null;
+}
 
 /** 위급할 때 1.5배가 되는 타입 */
 const PINCH = { [K.심록]: "grass", [K.맹화]: "fire", [K.급류]: "water", [K.벌레의알림]: "bug" };
@@ -329,6 +350,7 @@ function finalMul(att, def, mv, e) {
   if (e > 0 && e < 1 && has(att, K.색안경)) m *= 2;
   if (e > 1 && (guard(def, K.하드록, att) || guard(def, K.필터, att))) m *= 0.75;
   if (def.hp === def.maxHp && guard(def, K.멀티스케일, att)) m *= 0.5;
+  if (strongBlocks(att, mv)) return 0; // 🌊🌋 사라질 공격 — 고르는 쪽도 안 쓴다
   const w = moveWeather(att);
   const tk = typeK(mv.t);
   if (w === "rain") m *= tk === "water" ? 1.5 : tk === "fire" ? 0.5 : 1;
@@ -395,7 +417,7 @@ function statTarget(mv, change) {
 /** 이 날씨가 나에게 좋은가 — 날씨 기술을 고를 때 */
 function wantsWeather(me, foe, w) {
   const fd = me.field;
-  if (!fd || fd.w === w || fd.w === "wind" || fd.F.some((x) => has(x, K.날씨부정) || has(x, K.에어록))) return false;
+  if (!fd || fd.w === w || fd.w === "wind" || fd.strong || fd.F.some((x) => has(x, K.날씨부정) || has(x, K.에어록))) return false;
   const speed = { rain: K.쓱쓱, sun: K.엽록소, sand: K.모래헤치기, hail: K.눈치우기 }[w];
   if (has(me, speed)) return true;
   const perk = {
@@ -547,13 +569,13 @@ function choose(me, foe, rng, gentle = false) {
  *   { t: "info",  side, mega:{key,id,name}, text } 💎 메가진화 — 화면은 3D 그림으로 바꾼다
  *   { t: "info",  side, z:{name,typeKey,base}, text } ✨ Z기술 — 화면은 컷인을 띄운다. 다음 사건이 그 기술(move.z)
  *   { t: "info",  side, ability, text }            ✨ 특성이 움직였다 — 화면은 그쪽에 특성 이름 띠를 띄운다
- *   { t: "info",  side: -1, weather, text }        🌦️ 날씨가 바뀌었다(null 이면 그쳤다)
+ *   { t: "info",  side: -1, weather, strong?, text } 🌦️ 날씨가 바뀌었다(null 이면 그쳤다 · strong — 🌊🌋 강한 비 · 아주 강한 햇살)
  *
  * opts.mega[i] = { form, pre } — i 쪽이 메가진화한다(form 은 mega.json 의 하나).
  * pre 면 이미 메가진화한 채로 나온다(체육관에서 이긴 아이가 다음 판으로 이어 갈 때) — 사건 없이.
  * opts.zUsed[i] — i 쪽은 이미 Z기술을 썼다(체육관 연전 — 한 도전에 한 번).
  * opts.init[i].stay — 앞 판에서 이어 서 있다(체육관). 나올 때의 특성(위협 · 날씨 …)이 다시 움직이지 않는다.
- * opts.field = { w, wt } — 앞 판에서 이어지는 날씨와 남은 턴(체육관). 원작처럼 날씨는 교체해도 남는다.
+ * opts.field = { w, wt, strong } — 앞 판에서 이어지는 날씨와 남은 턴(체육관). 원작처럼 날씨는 교체해도 남는다. strong — 🌊🌋 원시회귀의 날씨.
  * 돌려주는 field 가 다음 판으로 넘길 날씨다(난기류는 델타스트림이 서 있을 때만).
  */
 function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
@@ -694,11 +716,14 @@ function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
       pop(i, `${nm(i)}의 기분파! ${TYPES[next[0]].n}타입이 되었다!`);
     });
   };
-  const setWeather = (w, turns) => {
-    if (field.w === w || (field.w === "wind" && w !== "wind")) return false;
+  /** strong — 🌊🌋 원시회귀의 날씨. 보통 날씨는 강한 날씨 · 난기류를 못 바꾼다 */
+  const setWeather = (w, turns, strong = false) => {
+    if (field.w === w && Boolean(field.strong) === strong) return false;
+    if (!strong && (field.strong || (field.w === "wind" && w !== "wind"))) return false;
     field.w = w;
     field.wt = turns;
-    say({ t: "info", side: -1, weather: w, text: WEATHER_KO[w][0] });
+    field.strong = strong;
+    say({ t: "info", side: -1, weather: w, ...(strong ? { strong: true } : {}), text: (strong ? STRONG_KO : WEATHER_KO)[w][0] });
     forecast();
     return true;
   };
@@ -732,14 +757,20 @@ function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
       }
       case K.잔비: case K.가뭄: case K.모래날림: case K.눈퍼뜨리기: {
         const w = { [K.잔비]: "rain", [K.가뭄]: "sun", [K.모래날림]: "sand", [K.눈퍼뜨리기]: "hail" }[me.ab];
-        if (field.w !== w && field.w !== "wind") { pop(i); setWeather(w, WEATHER_TURNS); }
+        if (field.w !== w && field.w !== "wind" && !field.strong) { pop(i); setWeather(w, WEATHER_TURNS); }
         break;
       }
       case K.델타스트림:
         pop(i);
         field.w = null;
+        field.strong = false;
         setWeather("wind", Infinity);
         break;
+      case K.시작의바다: case K.끝의대지: {
+        const w = me.ab === K.시작의바다 ? "rain" : "sun";
+        if (!(field.w === w && field.strong)) { pop(i); setWeather(w, Infinity, true); }
+        break;
+      }
       case K.날씨부정: case K.에어록:
         pop(i, `${nm(i)}의 ${AB.name(me.ab)}! 날씨의 영향이 없어졌다!`);
         forecast();
@@ -879,6 +910,10 @@ function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
     let mv = moveAs(me, mv0);
     if (last) mv = { ...mv, last: true };
     say({ t: "move", side: i, move: { name: mv.n, typeKey: typeKey(mv), damageClass: mv.c, power: mv.p, z: Boolean(mv.z) }, text: `${nm(i)}의 ${mv.n}!` });
+
+    // 🌊🌋 강한 비면 불꽃, 아주 강한 햇살이면 물 공격이 사라진다
+    const gone = strongBlocks(me, mv);
+    if (gone) return void say({ t: "info", side: -1, text: gone });
 
     // 습기 — 자폭 · 대폭발을 누구도 못 쓴다
     if (AB.EXPLODE.has(mv.id)) {
@@ -1029,7 +1064,8 @@ function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
   if (opts.field && WEATHER_KO[opts.field.w] && opts.field.wt > 0) {
     field.w = opts.field.w;
     field.wt = opts.field.wt;
-    say({ t: "info", side: -1, weather: field.w, text: WEATHER_STILL[field.w] });
+    field.strong = Boolean(opts.field.strong && STRONG_KO[field.w]);
+    say({ t: "info", side: -1, weather: field.w, ...(field.strong ? { strong: true } : {}), text: (field.strong ? STRONG_STILL : WEATHER_STILL)[field.w] });
     forecast();
   }
 
@@ -1040,7 +1076,9 @@ function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
     F.forEach((f) => { f.noAb = true; });
   }
   const fast = eff(F[1], "spe") > eff(F[0], "spe") ? [1, 0] : [0, 1];
-  for (const i of fast) if (!stay[i]) entry(i);
+  // 🌊🌋 원시회귀는 나오자마자 — 원래 특성(잔비 · 가뭄)이 먼저 움직이지 않는다(원작과 같다). 바뀐 특성은 아래에서
+  const primalNow = new Set(megaNow.filter(([, f]) => f.primal).map(([i]) => i));
+  for (const i of fast) if (!stay[i] && !primalNow.has(i)) entry(i);
 
   // 💎 메가진화 — 원작처럼 기술을 고르기 전에. 빨라진 스피드로 첫 턴 순서가 정해진다. 바뀐 특성은 그때 움직인다
   for (const [i, form] of megaNow) {
@@ -1048,8 +1086,8 @@ function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
     const abBefore = F[i].ab;
     if (!mega.evolve(F[i], form)) continue;
     F[i].types0 = [...F[i].types];
-    say({ t: "info", side: i, mega: { key: form.key, id: form.id, name: form.name }, text: `${before}의 ${josa(form.stoneName, "이가")} 반응했다!` });
-    say({ t: "info", side: i, text: `${josa(before, "은는")} ${form.name}(으)로 메가진화했다!` });
+    say({ t: "info", side: i, mega: { key: form.key, id: form.id, name: form.name, ...(form.primal ? { primal: true } : {}) }, text: `${before}의 ${josa(form.stoneName, "이가")} 반응했다!` });
+    say({ t: "info", side: i, text: form.primal ? `${before}의 원시회귀! 원래의 모습을 되찾았다!` : `${josa(before, "은는")} ${form.name}(으)로 메가진화했다!` });
     if (F[i].ab !== abBefore) entry(i);
   }
 
@@ -1136,6 +1174,7 @@ function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
     if (field.w && field.wt !== Infinity && --field.wt <= 0) {
       const w = field.w;
       field.w = null;
+      field.strong = false;
       say({ t: "info", side: -1, weather: null, text: WEATHER_KO[w][1] });
       forecast();
     }
@@ -1175,12 +1214,15 @@ function run(monA, grownA, monB, grownB, rng = Math.random, opts = {}) {
     // 끝났을 때 상태. 야생은 이걸 들고 다음 결투·포획으로 간다
     end: F.map((f) => ({ hp: f.hp, max: f.maxHp, status: f.status })),
     // 🌦️ 다음 판으로 넘길 날씨 — 난기류는 델타스트림이 서 있을 때만(원작: 그 아이가 빠지면 그친다)
-    field: field.w && !(field.w === "wind" && !F.some((f) => f.hp > 0 && has(f, K.델타스트림))) ? { w: field.w, wt: field.wt } : null,
+    // 🌊🌋 강한 비 · 아주 강한 햇살도 원시회귀한 아이가 서 있을 때만
+    field: field.w && !(field.w === "wind" && !F.some((f) => f.hp > 0 && has(f, K.델타스트림)))
+      && !(field.strong && !F.some((f) => f.hp > 0 && has(f, STRONG_AB[field.w])))
+      ? { w: field.w, wt: field.wt, ...(field.strong ? { strong: true } : {}) } : null,
     log,
   };
 }
 
 /** ⚔️ 레이드(raidbattle.js)가 빌리는 특성 · 날씨 도우미 — 여럿 대 하나도 같은 규칙으로 */
-const abil = { has, guard, moveAs, absorbOf, critChance, eff, effOf, ailGuardOf, dropGuardOf, weather, moveWeather, isType, WEATHER_KO, WEATHER_TURNS };
+const abil = { has, guard, moveAs, absorbOf, critChance, eff, effOf, ailGuardOf, dropGuardOf, weather, moveWeather, isType, WEATHER_KO, WEATHER_TURNS, STRONG_KO, STRONG_STILL, STRONG_AB, strongBlocks };
 
 module.exports = { run, fighter, effectiveness, damage, josa, MAX_TURNS, abil, Z_NAME, zPower };

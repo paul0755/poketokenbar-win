@@ -783,9 +783,9 @@ function profileHtml(p, m = {}, bag = [], stones = 0, shades = 0) {
     : m.mega && m.mega.id
         ? `<div class="meta">💎 <b>${m.mega.stone}</b>${eul(m.mega.stone).slice(m.mega.stone.length)} 지니고 있습니다. ${
             m.mega.perm
-              ? `마스터라 늘 <b>${m.mega.form}</b>(으)로 메가진화해 있습니다 — 결투 · 바탕화면 펫 모두. ⚡ 에너지를 쓰지 않습니다.`
+              ? `마스터라 늘 <b>${m.mega.form}</b>(으)로 ${m.mega.verb || "메가진화"}해 있습니다 — 결투 · 바탕화면 펫 모두. ⚡ 에너지를 쓰지 않습니다.`
               : m.mega.ready
-                ? `결투에 나가면 ⚡ 메가 에너지 하나로 <b>${m.mega.form}</b>(으)로 메가진화합니다. 마스터가 되면 늘 메가진화해 있습니다.`
+                ? `결투에 나가면 ⚡ 메가 에너지 하나로 <b>${m.mega.form}</b>(으)로 ${m.mega.verb || "메가진화"}합니다. 마스터가 되면 늘 ${m.mega.verb || "메가진화"}해 있습니다.`
                 : `${m.mega.form.replace(/^메가|[XY]$/g, "")}(으)로 진화하면 메가진화할 수 있습니다.`
           }</div><div class="feed"><button data-stone="${m.id}" data-item="${m.mega.id}">돌 빼기</button></div>`
         : stones > 0 || (m.mega && m.mega.fits.length)

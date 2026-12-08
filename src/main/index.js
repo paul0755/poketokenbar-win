@@ -515,7 +515,7 @@ async function megaBox(m, d) {
   const ready = d.dexId === f.dex;
   const perm = ready && megaOn() && d.stage.key === "master";
   const pet = perm || (ready && megaOn() && megaPetLeft() > 0) ? await megaUrl(f.id, d.isShiny) : null;
-  return { id: m.hold, stone: f.stoneName, form: f.name, ready, perm, petUrl: pet, fits };
+  return { id: m.hold, stone: f.stoneName, form: f.name, verb: f.primal ? "원시회귀" : "메가진화", ready, perm, petUrl: pet, fits }; // 🌊🌋 원시가이오가 · 원시그란돈은 "원시회귀"
 }
 
 /** 가방의 메가스톤 — { id, name, form, dex, n } */
@@ -2850,7 +2850,7 @@ function toggleStone(id, item = "everstone") {
     refresh(true);
     pushShop();
     const ready = before.dexId === form.dex;
-    return { ok: true, message: ready ? `${battle.josa(name, "이가")} ${battle.josa(itemName, "을를")} 지녔다 — 결투에 나가면 ${form.name}(으)로 메가진화합니다` : `${battle.josa(name, "이가")} ${battle.josa(itemName, "을를")} 지녔다. ${base}(으)로 진화하면 메가진화할 수 있습니다` };
+    return { ok: true, message: ready ? `${battle.josa(name, "이가")} ${battle.josa(itemName, "을를")} 지녔다 — 결투에 나가면 ${form.name}(으)로 ${form.primal ? "원시회귀" : "메가진화"}합니다` : `${battle.josa(name, "이가")} ${battle.josa(itemName, "을를")} 지녔다. ${base}(으)로 진화하면 메가진화할 수 있습니다` };
   }
 
   const cap = poke.stoneCap(m.line, eff);
@@ -3506,10 +3506,11 @@ function stoneShop() {
   const cost = priceOf(mega.STONE_PRICE);
   return mega.FORMS.filter((f) => ids.has(f.dex)).sort((a, b) => a.dex - b.dex).map((f) => {
     const id = mega.itemOf(f);
-    const base = f.name.replace(/^메가|[XY]$/g, "");
+    const base = f.name.replace(/^메가|^원시|[XY]$/g, "");
+    const verb = f.primal ? "원시회귀" : "메가진화"; // 🌊🌋 쪽빛구슬 · 주홍구슬
     return {
-      id, name: f.stoneName, mega: f.name, cost, icon: "💎",
-      desc: `지닌 ${battle.josa(base, "이가")} 결투에 나가면 ⚡ 메가 에너지 하나로 ${f.name}(으)로 메가진화한다. 마스터면 에너지 없이 늘 메가진화해 있다`,
+      id, name: f.stoneName, mega: f.name, cost, icon: f.primal ? "🔮" : "💎",
+      desc: `지닌 ${battle.josa(base, "이가")} 결투에 나가면 ⚡ 메가 에너지 하나로 ${f.name}(으)로 ${verb}한다. 마스터면 에너지 없이 늘 ${verb}해 있다`,
       have: (save.items || {})[id] || 0,
       held: save.box.filter((m) => m.hold === id).length,
       afford: c.left >= cost,

@@ -57,7 +57,7 @@
           ${o.from ? `<img class="a" src="${esc(o.from)}" alt="">` : ""}
           <img class="b${o.from ? "" : " only"}" src="${esc(o.to)}" alt="">
         </div>
-        <div class="mc-nm"><small>${esc(o.label || (o.stone ? o.stone + " ✦ 메가진화" : "메가진화"))}</small><b>${esc(o.name || "")}</b></div>
+        <div class="mc-nm"><small>${esc(o.label || (o.stone ? o.stone + " ✦ " : "") + (o.primal ? "원시회귀" : "메가진화"))}</small><b>${esc(o.name || "")}</b></div>
       </div>
       <i class="mc-flash"></i>`;
     host.appendChild(el);

@@ -518,7 +518,8 @@
 
   /** 🌦️ 날씨 — 장면 위에 비 · 햇살 · 모래 · 싸라기눈 · 난기류 막을 씌운다. null 이면 걷는다 */
   const WX_ICON = { rain: "🌧️ 비", sun: "☀️ 쾌청", sand: "🌪️ 모래바람", hail: "🌨️ 싸라기눈", wind: "🌀 난기류" };
-  function setWx(w) {
+  const WX_STRONG = { rain: "🌊 강한 비", sun: "🌋 아주 강한 햇살" }; // 원시가이오가 · 원시그란돈
+  function setWx(w, strong = false) {
     const scene = $("arena");
     let el = scene.querySelector(".wx");
     if (!el) {
@@ -528,7 +529,8 @@
       scene.prepend(el);
     }
     el.dataset.w = w || "";
-    el.querySelector(".tag").textContent = w ? WX_ICON[w] || "" : "";
+    el.dataset.strong = strong && w ? "1" : "";
+    el.querySelector(".tag").textContent = w ? (strong && WX_STRONG[w]) || WX_ICON[w] || "" : "";
   }
 
   /** 맞은 쪽이 깜빡인다. 데미지가 났다는 게 숫자보다 먼저 보여야 한다 */
@@ -608,7 +610,7 @@
             const mf = cur[ev.side];
             line(ev.text, "good");
             if (!fast && window.ptbMegaCut) {
-              await window.ptbMegaCut.play($("arena"), { from: mf.url, to: mf.megaUrl, name: ev.mega.name, stone: (ev.text.match(/의 (.+?)[이가] 반응/) || [])[1], side: ev.side });
+              await window.ptbMegaCut.play($("arena"), { from: mf.url, to: mf.megaUrl, name: ev.mega.name, primal: ev.mega.primal, stone: (ev.text.match(/의 (.+?)[이가] 반응/) || [])[1], side: ev.side });
             }
             if (!fast) { megaFx(ev.side); await sleep(450); }
             setMega($("body" + SIDE[ev.side]).querySelector("img"), ev.side, cur[ev.side]);
@@ -638,7 +640,7 @@
               ev.status && ev.status !== "unconfused" ? AIL_SHORT[ev.status] || "" : "";
           }
           if (ev.ability && ev.side >= 0) abilityPop(ev.side, ev.ability); // ✨
-          if (ev.weather !== undefined) setWx(ev.weather); // 🌦️
+          if (ev.weather !== undefined) setWx(ev.weather, ev.strong); // 🌦️
           if (!ev.mega && !ev.z) line(ev.text, ev.ability ? "ab" : ev.side < 0 ? "sys" : ev.eff > 1 ? "good" : ev.eff < 1 ? "bad" : ""); // 메가 · Z는 컷인 앞에서 적었다
           await sleep(ev.side < 0 ? 300 : ev.mega ? 700 : 500);
         }

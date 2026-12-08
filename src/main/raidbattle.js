@@ -28,7 +28,7 @@
  */
 const battle = require("./battle");
 const { effectiveness, damage, josa, fighter } = battle;
-const { has, guard, moveAs, absorbOf, critChance, effOf, ailGuardOf, dropGuardOf, weather, moveWeather, isType, WEATHER_KO, WEATHER_TURNS } = battle.abil;
+const { has, guard, moveAs, absorbOf, critChance, effOf, ailGuardOf, dropGuardOf, weather, moveWeather, isType, WEATHER_KO, WEATHER_TURNS, STRONG_KO, STRONG_AB, strongBlocks } = battle.abil;
 const speedOf = (f) => battle.abil.eff(f, "spe");
 const AB = require("./ability");
 const K = AB.K;
@@ -281,17 +281,21 @@ function start(allies, boss, rng, opts = {}) {
   };
 
   /* ---------- 🌦️ 날씨 ---------- */
-  const setWeather = (w, turns) => {
-    if (field.w === w || (field.w === "wind" && w !== "wind")) return false;
+  /** strong — 🌊🌋 원시회귀의 날씨(battle.js 와 같다). 보통 날씨는 강한 날씨 · 난기류를 못 바꾼다 */
+  const setWeather = (w, turns, strong = false) => {
+    if (field.w === w && Boolean(field.strong) === strong) return false;
+    if (!strong && (field.strong || (field.w === "wind" && w !== "wind"))) return false;
     field.w = w;
     field.wt = turns;
-    say({ t: "info", who: null, weather: w, text: WEATHER_KO[w][0] });
+    field.strong = strong;
+    say({ t: "info", who: null, weather: w, ...(strong ? { strong: true } : {}), text: (strong ? STRONG_KO : WEATHER_KO)[w][0] });
     return true;
   };
   const endWeather = () => {
-    const w = field.w;
+    const w = field.w, strong = field.strong;
     field.w = null;
-    say({ t: "info", who: null, weather: null, text: WEATHER_KO[w][1] });
+    field.strong = false;
+    say({ t: "info", who: null, weather: null, text: (strong ? STRONG_KO : WEATHER_KO)[w][1] });
   };
 
   /* ---------- 변신 ---------- */
@@ -338,12 +342,17 @@ function start(allies, boss, rng, opts = {}) {
       }
       case K.잔비: case K.가뭄: case K.모래날림: case K.눈퍼뜨리기: {
         const w = { [K.잔비]: "rain", [K.가뭄]: "sun", [K.모래날림]: "sand", [K.눈퍼뜨리기]: "hail" }[me.ab];
-        if (field.w !== w && field.w !== "wind") { pop(who); setWeather(w, WEATHER_TURNS); }
+        if (field.w !== w && field.w !== "wind" && !field.strong) { pop(who); setWeather(w, WEATHER_TURNS); }
         break;
       }
       case K.델타스트림:
-        if (field.w !== "wind") { pop(who); field.w = null; setWeather("wind", Infinity); }
+        if (field.w !== "wind") { pop(who); field.w = null; field.strong = false; setWeather("wind", Infinity); }
         break;
+      case K.시작의바다: case K.끝의대지: {
+        const w = me.ab === K.시작의바다 ? "rain" : "sun";
+        if (!(field.w === w && field.strong)) { pop(who); setWeather(w, Infinity, true); }
+        break;
+      }
       case K.날씨부정: case K.에어록:
         pop(who, `${nm(who)}의 ${AB.name(me.ab)}! 날씨의 영향이 없어졌다!`);
         break;
@@ -514,6 +523,8 @@ function start(allies, boss, rng, opts = {}) {
     if (me.hp <= 0 || !canMove(i)) return;
     const mv = moveAs(me, mv0);
     moveEv(i, mv);
+    const gone = strongBlocks(me, mv); // 🌊🌋 강한 비 · 아주 강한 햇살
+    if (gone) return void say({ t: "info", who: null, text: gone });
     if (AB.WEATHER_MOVE[mv.id]) {
       if (!setWeather(AB.WEATHER_MOVE[mv.id], WEATHER_TURNS)) say({ t: "info", who: i, text: "하지만 아무 일도 일어나지 않았다!" });
       return;
@@ -580,6 +591,8 @@ function start(allies, boss, rng, opts = {}) {
     if (!canMove("b")) return;
     const mv = moveAs(B, mv0);
     moveEv("b", mv);
+    const gone = strongBlocks(B, mv); // 🌊🌋 강한 비 · 아주 강한 햇살
+    if (gone) return void say({ t: "info", who: null, text: gone });
     if (AB.WEATHER_MOVE[mv.id]) {
       if (!setWeather(AB.WEATHER_MOVE[mv.id], WEATHER_TURNS)) say({ t: "info", who: "b", text: "하지만 아무 일도 일어나지 않았다!" });
       return;
@@ -680,8 +693,8 @@ function start(allies, boss, rng, opts = {}) {
     const before = f.name;
     if (!mega.evolve(f, form)) return;
     if (me) megaUsed++;
-    say({ t: "info", who: i, mega: { key: form.key, id: form.id, name: form.name }, text: `${before}의 ${josa(form.stoneName, "이가")} 반응했다!` });
-    say({ t: "info", who: i, text: `${josa(before, "은는")} ${form.name}(으)로 메가진화했다!` });
+    say({ t: "info", who: i, mega: { key: form.key, id: form.id, name: form.name, ...(form.primal ? { primal: true } : {}) }, text: `${before}의 ${josa(form.stoneName, "이가")} 반응했다!` });
+    say({ t: "info", who: i, text: form.primal ? `${before}의 원시회귀! 원래의 모습을 되찾았다!` : `${josa(before, "은는")} ${form.name}(으)로 메가진화했다!` });
   };
   team.forEach((x, i) => tryMega(i, x.a.mega)); // 나(0번)부터 자리 순서대로
   // ✨ 나올 때 특성 — 보스 먼저, 그다음 자리 순서대로(메가진화한 뒤의 특성으로)
@@ -750,6 +763,7 @@ function start(allies, boss, rng, opts = {}) {
     }
     // 날씨가 끝난다 — 5턴, 또는 난기류를 일으킨 아이가 모두 쓰러졌을 때
     if (field.w === "wind" && !field.F.some((x) => x.hp > 0 && has(x, K.델타스트림))) endWeather();
+    else if (field.strong && !field.F.some((x) => x.hp > 0 && has(x, STRONG_AB[field.w]))) endWeather(); // 🌊🌋 원시회귀한 아이가 모두 쓰러지면
     else if (field.w && field.wt !== Infinity && --field.wt <= 0) endWeather();
   }
 
