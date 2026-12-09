@@ -506,6 +506,13 @@
     padding: 4px 9px; font: inherit; font-size: 10.5px; color: var(--muted); cursor: pointer;
     background: var(--card); border: 1px solid var(--line); border-radius: 99px; white-space: nowrap;
   }
+  /* 🔍 박스 검색 */
+  .boxq {
+    flex: 1 1 110px; min-width: 90px; max-width: 190px; padding: 4px 9px; font: inherit; font-size: 10.5px; color: var(--text);
+    background: var(--card); border: 1px solid var(--line); border-radius: 99px; outline: none;
+  }
+  .boxq:focus { border-color: var(--accent); }
+  .boxq.on { border-color: var(--accent); background: #2a2510; }
   .boxchip:hover { color: var(--text); }
   .boxchip.on { color: #fff; background: #c43a6a; border-color: #c43a6a; }
   /* ⭐ 전설만 — 별이 노란색이라 노란 바탕에 묻힌다. 진한 호박색 바탕 · 금테 · 금색 글자로 */
@@ -947,6 +954,7 @@
           <option value="dex">도감 번호 순</option>
         </select>
       </label>
+      <input id="boxQ" class="boxq" type="search" placeholder="🔍 이름 · 초성 · 도감 번호" title="이름 · 별명 · 종 이름(초성 ㄱㅇㅇㄱ 도 된다) · 도감 번호(382, #382)로 찾기 — Esc 로 지운다" autocomplete="off" spellcheck="false">
       <button id="boxFavOnly" class="boxchip" title="즐겨찾기한 아이만 보기">♥ 즐겨찾기만</button>
       <button id="boxLegOnly" class="boxchip leg" title="전설의 포켓몬만 보기" hidden>⭐ 전설만</button>
       <button id="boxMegaOnly" class="boxchip mg" title="메가스톤을 지닌 아이만 보기" hidden>💎 메가만</button>

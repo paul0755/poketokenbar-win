@@ -388,6 +388,35 @@ $("boxMegaOnly").addEventListener("click", () => {
   if (lastStats) renderBox(lastStats);
 });
 /*
+ * 🔍 박스 검색 — 이름 · 별명 · 종 이름(띄어쓰기 · 대소문자 무시), 초성(ㄱㅇㅇㄱ → 가이오가), 도감 번호(382 · #382).
+ * 정렬 · 칩과 함께 걸린다. 찾는 말은 기억하지 않는다(창을 다시 열면 비어 있다)
+ */
+let boxQ = "";
+const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
+const choOf = (s) => [...s].map((c) => { const k = c.charCodeAt(0) - 0xac00; return k >= 0 && k < 11172 ? CHO[Math.floor(k / 588)] : c; }).join("");
+const qNorm = (s) => String(s || "").toLowerCase().replace(/\s+/g, "");
+const boxHit = (m) => {
+  if (!boxQ) return true;
+  const num = boxQ.match(/^#?(\d+)$/);
+  if (num && m.dex > 0 && m.dex === Number(num[1])) return true; // 알은 도감 번호 0
+  const jamo = /^[ㄱ-ㅎ]+$/.test(boxQ);
+  return [m.name, m.species, m.nick].some((n) => {
+    const s = qNorm(n);
+    return s && (s.includes(boxQ) || (jamo && choOf(s).includes(boxQ)));
+  });
+};
+$("boxQ").addEventListener("input", () => {
+  boxQ = qNorm($("boxQ").value);
+  $("boxQ").classList.toggle("on", Boolean(boxQ));
+  if (lastStats) renderBox(lastStats);
+});
+$("boxQ").addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !$("boxQ").value) return; // 비어 있으면 Esc 는 늘 하던 대로(창 닫기)
+  e.stopPropagation();
+  $("boxQ").value = "";
+  $("boxQ").dispatchEvent(new Event("input"));
+});
+/*
  * 📌 맨 위 고정 — 고른 아이를 정렬과 상관없이 박스 맨 위에 세운다(즐겨찾기보다 위). 먼저 고정한 아이가 위.
  * 보기 설정이라 정렬처럼 이 PC 에 기억한다. 놓아준 아이의 번호가 남아도 목록에 없으니 그냥 무시된다
  */
@@ -487,8 +516,9 @@ function renderBox(s) {
   const cmp = BOX_SORT[$("boxSort").value] || BOX_SORT.got;
   const list = all
     .map((m, i) => ({ ...m, _i: i }))
-    .filter((m) => (!boxView.favOnly || m.fav) && (!boxView.legOnly || m.legend) && (!boxView.megaOnly || isMega(m)))
+    .filter((m) => (!boxView.favOnly || m.fav) && (!boxView.legOnly || m.legend) && (!boxView.megaOnly || isMega(m)) && boxHit(m))
     .sort((a, b) => pinRank(a.id) - pinRank(b.id) || b.fav - a.fav || cmp(a, b) || a._i - b._i);
+  if (boxQ) $("boxCount").textContent = `${list.length} / ${all.length}마리`; // 🔍 찾은 수
   // 이미 다 떠 있으면 모두 띄우기, 숨겨 두었으면 모두 내리기는 누를 게 없다.
   // 아무도 안 골랐어도 키우는 아이는 떠 있으니(petTargets) 내리기는 "보이는가"로만 정한다
   $("petAllOn").disabled = !list.length || (s.petVisible !== false && list.every((m) => m.isPet));
@@ -496,6 +526,7 @@ function renderBox(s) {
   if (!list.length)
     return void ($("boxList").innerHTML = `<div class="note">${
       !all.length ? "아직 없습니다."
+        : boxQ ? `“${escH($("boxQ").value.trim())}” 에 맞는 아이가 없습니다${boxView.favOnly || boxView.legOnly || boxView.megaOnly ? " — 켜 둔 칩(♥ · ⭐ · 💎)도 함께 걸립니다" : ""}.`
         : [boxView.favOnly, boxView.legOnly, boxView.megaOnly].filter(Boolean).length > 1 ? "고른 조건에 모두 맞는 아이가 없습니다."
         : boxView.megaOnly ? "메가스톤을 지닌 아이가 없습니다. 상세에서 💎 메가스톤을 지니게 하면 여기 모입니다."
         : boxView.legOnly ? "전설의 포켓몬이 없습니다. 상점의 🥚 전설의 알이나 레이드 조각으로 데려올 수 있습니다."
