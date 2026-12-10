@@ -83,7 +83,13 @@
     align-items: flex-end;
     justify-content: center;
     pointer-events: none;
+    /* 🎬 겹침 순서 — 바탕(펫 뒤, moves.js 의 .fxbg) < 펫 < 입자 · 탄 < 기술 이름 */
+    position: relative;
+    z-index: 1;
   }
+  .fx.fxbg { z-index: 0; }
+  body > .fx:not(.fxbg) { z-index: 2; }
+  .moveTag { z-index: 3; }
 </style>
 <div id="body">
   <img id="pet" alt="" hidden />

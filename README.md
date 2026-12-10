@@ -221,6 +221,10 @@ GET https://api.frankfurter.dev/v1/latest?base=USD&symbols=KRW
   기술 이름으로 **전용 연출**이 붙습니다 — 물기는 이빨, 빔은 광선, 펀치는 충격 별,
   지진은 창이 흔들리고, 째려보기는 눈빛, 잠자기는 Zzz. 24종으로 기술 약 3/4(396/514)이 걸리고,
   위력이 셀수록 크게 터집니다.
+  입자는 Kenney 입자 그림을 타입 색으로 물들여 쓰고, 특수 기술은 타입의 도트 탄(불덩이 · 얼음창 · 덩굴 …)이 날아갑니다.
+  **애니메이션처럼** — 기술을 쓰는 순간 펫 뒤에 타입 색 바탕과 속도선(특수) · 집중선(물리)이 깔리고, 창 가장자리에서는 연출이 자연스럽게 사라집니다.
+  이름이 잘 알려진 기술 80여 개는 그 기술다운 장면이 나옵니다 — 리프스톰은 몸을 휘감는 잎 소용돌이, 화염방사는 뿜어지는 불길,
+  하이드로펌프는 물줄기, 파도타기는 덮치는 물결, 10만볼트는 앞으로 뻗는 번개, 문포스는 초승달, 용성군은 유성, 스톤에지는 솟는 바위.
   공격 모션 스프라이트는 쓸 만한 라이선스로 배포되는 곳이 없어 가진 그림으로 합성했습니다
 
 **게임**
@@ -896,7 +900,8 @@ src/main/index.js        트레이 · 팝오버 · 펫(여러 마리) · 배회 
 src/main/preload.js      contextBridge (렌더러는 파일시스템에 안 닿음)
 src/renderer/            메인 창 · 펫 · 설정
 src/renderer/egg.js      알 그림 (SVG). PokéAPI에 쓸 만한 알이 없어 직접 그렸다
-src/renderer/moves.js    기술 연출 — 분류별 몸 움직임 + 타입별 캔버스 입자
+src/renderer/moves.js    기술 연출 — 분류별 몸 움직임 + 타입별 입자 · 도트 탄 + 애니풍 바탕 + 기술 이름별 장면
+src/renderer/fx/         기술 연출 그림 — Kenney 입자(kenney/) · 도트 마법(pixel/), 모두 CC0(CREDITS.md 에 출처)
 src/main/backup.js       세이브 백업 — 하루 한 번 · 지우기 직전
 src/main/world.js        세계 고르기 — 포켓몬 세계 · 디지털 월드마다 세이브 · 백업 · 세계 팩
 src/main/worlds/digimon.js  디지털 월드 팩 — 단계 · 버릇으로 갈리는 진화 · 조그레스 · 배틀 모습
@@ -965,6 +970,11 @@ Pokémon 및 관련 이름·캐릭터·이미지는 Nintendo, Creatures Inc., GA
 
 데이터는 [PokéAPI](https://pokeapi.co), 스프라이트는
 [PokeAPI/sprites](https://github.com/PokeAPI/sprites) 에서 가져옵니다.
+
+기술 연출 그림(`src/renderer/fx/`)은 모두 **CC0** 입니다 — [Kenney Particle Pack](https://kenney.nl/assets/particle-pack),
+[DevWizard Pixelart Spells](https://opengameart.org/content/pixel-art-spells),
+[StarsteelGaming Spell Effects](https://opengameart.org/content/spell-effects-by-starsteelgaming),
+[Gothicvania Magic Pack 9](https://opengameart.org/content/gothicvania-magic-pack-9)(ansimuz). 자세한 것은 `src/renderer/fx/CREDITS.md`.
 
 ### 🦖 디지털 월드
 
