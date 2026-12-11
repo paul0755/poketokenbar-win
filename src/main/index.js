@@ -3670,6 +3670,7 @@ async function buildStats() {
   const slim = { ...rest, total: book.total, sources: book.sources }; // 누적은 장부로 — 줄어 보이지 않게
 
   // 박스 목록. 화면에서 고르고 바꾸려면 각자의 모습이 필요하다.
+  const onDesk = new Set(petsOnDesk()); // 지금 실제로 바탕화면에 떠 있는 아이들(isPet)
   const boxList = await Promise.all(
     save.box.map(async (m) => {
       const e = box.effOf(m, growthSpeed());
@@ -3722,7 +3723,7 @@ async function buildStats() {
         caughtAt: m.caughtAt,
         graduated: Boolean(m.graduatedAt),
         active: m.id === (act && act.id),
-        isPet: save.petIds.includes(m.id),
+        isPet: onDesk.has(m.id), // 고른 목록이 아니라 지금 떠 있나 — 숨겼으면 아무도, 아무도 안 골랐으면 키우는 아이
         url: p ? pathToFileURL(p).href : null,
         animUrl: ap ? pathToFileURL(ap).href : null,
         profile: profile.build(box.withLv(m, growthSpeed()), e),
@@ -4197,8 +4198,9 @@ async function buildDex() {
 
   // 지금 바탕화면에 떠 있는 아이들의 현재 모습
   const petDex = new Set();
+  const onDesk = new Set(petsOnDesk()); // 박스와 같은 기준 — 지금 실제로 떠 있는 아이
   for (const m of save.box) {
-    if (!save.petIds.includes(m.id)) continue;
+    if (!onDesk.has(m.id)) continue;
     const L = poke.LINES[m.line];
     if (L) petDex.add(L.ids[poke.stageFor(box.effOf(m, growthSpeed()), m.line)]);
   }
@@ -4937,8 +4939,10 @@ function syncPets() {
       rec = createPet(id, nth);
     }
     if (save.petVisible) {
-      startWander(id);
+      if (!rec.wanderTimer) startWander(id); // 이미 걷는 중이면 그대로 — 띄우기 · 내리기를 누를 때마다 모두 멈칫하지 않게
+      const was = rec.win.isVisible();
       rec.win.showInactive();
+      if (!was) repaintPet(rec.win);
     } else {
       stopWander(id);
       rec.win.hide();
@@ -4950,6 +4954,21 @@ function syncPets() {
   setTimeout(() => (petBusy = false), 250);
 }
 
+/**
+ * 숨겨 두었던 투명 창을 다시 보이면 Windows 에서 내용이 안 그려진 빈 창으로 남을 때가 있다
+ * (크기를 바꿀 때와 같은 문제 — fitPetWidths 참고). 보인 직후 한 번 더 그리게 하고 지금 모습을 다시 보낸다
+ */
+function repaintPet(w) {
+  setTimeout(() => {
+    if (w.isDestroyed()) return;
+    w.webContents.invalidate();
+    if (lastStats) push(w, lastStats);
+  }, 80);
+}
+
+/** 지금 실제로 바탕화면에 떠 있는 아이들 — 숨겼으면 아무도 없다. 박스의 띄우기 · 내리기는 이것을 본다 */
+const petsOnDesk = () => (save.petVisible ? petTargets() : []);
+
 function togglePet(on) {
   save.petVisible = on === undefined ? !save.petVisible : on;
   writeSave();
@@ -4958,22 +4977,28 @@ function togglePet(on) {
   /* 버튼 라벨 하나 바꾸자고 로그 103개를 다시 읽을 이유가 없다.
      마지막 결과에 표시 여부만 갈아 끼워 바로 밀어준다. */
   if (lastStats) {
-    lastStats = { ...lastStats, petVisible: save.petVisible };
+    // 박스의 "바탕화면" 꼬리표 · 띄우기 단추(isPet)도 보이는지에 따라 바뀐다 — 그것만 다시 맞춘다
+    const onDesk = new Set(petsOnDesk());
+    lastStats = { ...lastStats, petVisible: save.petVisible, box: (lastStats.box || []).map((m) => ({ ...m, isPet: onDesk.has(m.id) })) };
     push(win, lastStats);
   } else {
     refresh(true);
   }
 }
 
-/** 박스에서 이 아이를 바탕화면에 띄울지 토글 */
+/**
+ * 박스에서 이 아이를 띄우기 · 내리기 — 단추는 "지금 바탕화면에 보이는가"(petsOnDesk)를 보여 주고, 누르면 그 아이만 바뀐다.
+ *  - 지금 보이는 그대로에서 시작한다. 아무도 안 골라 키우는 아이가 대신 떠 있을 때 다른 아이를 띄우면 키우는 아이도
+ *    그대로 남는다(전에는 사라졌다). 숨겨 둔 상태에서 띄우면 그 아이만 뜬다(전에 골라 둔 아이들이 한꺼번에 튀어나왔다)
+ *  - 마지막 한 마리를 내리면 펫을 숨긴다 — 비우기만 하면 petTargets 가 키우는 아이를 다시 띄워 "안 내려갔다"
+ */
 function togglePetMember(id) {
   if (!box.find(save.box, id)) return;
-  const ids = new Set(save.petIds || []);
+  const ids = new Set(petsOnDesk());
   if (ids.has(id)) ids.delete(id);
   else ids.add(id);
   save.petIds = [...ids];
-  // 한 마리라도 고르면 자동으로 보이게 — 골랐는데 아무것도 안 나타나면 고장으로 보인다
-  if (save.petIds.length && !save.petVisible) save.petVisible = true;
+  save.petVisible = save.petIds.length > 0; // 골랐으면 보이게(골랐는데 안 나타나면 고장으로 보인다), 다 내렸으면 숨긴다
   writeSave();
   syncPets();
   refresh(true);
