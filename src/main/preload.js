@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld("ptb", {
   hide: () => ipcRenderer.send("hide-popover"),
   // 새 버전 — 릴리스 페이지 열기 · 이 버전은 그만 알리기
   updateOpen: () => ipcRenderer.send("update-open"),
+  updateInstall: () => ipcRenderer.invoke("update-install"),
   updateSkip: () => ipcRenderer.send("update-skip"),
   updateCheck: () => ipcRenderer.invoke("update-check"),
   newsSeen: () => ipcRenderer.send("news-seen"),

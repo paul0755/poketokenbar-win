@@ -3970,11 +3970,80 @@ let updateAt = 0; // 마지막으로 GitHub 에 물어본 때
 let updateBusy = null; // 묻는 중이면 그 약속 — 겹쳐 누르면 같은 답을 기다린다
 let updateNote = null; // 알림을 잡아 둔다 — 놓치면 눌러도 아무 일이 없다
 
+let updateDl = null; // ⬇ 받는 중 — { pct } · 깔러 가는 중 { pct: 100, installing: true }
+
 const updateView = () =>
-  updateInfo ? { version: updateInfo.version, current: CUR_VERSION, skipped: save.updateSkip === updateInfo.version } : null;
+  updateInfo
+    ? {
+        version: updateInfo.version,
+        current: CUR_VERSION,
+        skipped: save.updateSkip === updateInfo.version && !updateDl,
+        auto: canAutoUpdate(), // 띠 단추 — 받아서 깔기(⬇ 업데이트) · 아니면 페이지 열기(받기)
+        dl: updateDl,
+      }
+    : null;
 
 function openUpdate() {
   if (updateInfo && update.safeUrl(updateInfo.url)) shell.openExternal(updateInfo.url);
+}
+
+/** 설치본에서만 받아서 깐다 — 개발 중(npm start)에는 깔 곳이 없다 */
+const canAutoUpdate = () => Boolean(app.isPackaged && process.platform === "win32" && updateInfo && updateInfo.setup);
+
+/**
+ * ⬇ 업데이트 — 새 설치 파일을 받아 조용히 깔고 앱을 다시 켠다(update.js 머리말).
+ * 세이브를 먼저 쓰고 끈다. 받지 못하면 그 까닭을 돌려준다(띠는 페이지 열기로 돌아간다).
+ */
+async function installUpdate() {
+  if (!updateInfo) return { ok: false, reason: "새 버전이 없습니다" };
+  if (!canAutoUpdate()) {
+    openUpdate();
+    return { ok: true, opened: true };
+  }
+  if (updateDl) return { ok: true, busy: true };
+  const want = updateInfo;
+  updateDl = { pct: 0 };
+  pushUpdate();
+  let last = 0;
+  try {
+    const dir = path.join(app.getPath("temp"), "PokeTokenBar-update");
+    const file = await update.download(want.setup, dir, (pct) => {
+      // 띠만 새로 — 몇 % 마다, 너무 자주 그리지 않게
+      if (pct - last < 3 && pct < 100) return;
+      last = pct;
+      updateDl = { pct };
+      pushUpdate();
+    });
+    updateDl = { pct: 100, installing: true };
+    pushUpdate();
+    writeSave();
+    // --updated: 바로가기를 다시 만들지 않는다 · --force-run: 조용히 깔고 나서 앱을 켠다(electron-builder NSIS)
+    const child = require("node:child_process").spawn(file, ["/S", "--updated", "--force-run"], { detached: true, stdio: "ignore", windowsHide: false });
+    await new Promise((res, rej) => {
+      child.once("spawn", res);
+      child.once("error", rej);
+    });
+    child.unref();
+    console.log(`[update] ${CUR_VERSION} → ${want.version} 설치 시작`);
+    setTimeout(() => app.quit(), 400);
+    return { ok: true, installing: true };
+  } catch (e) {
+    console.error("[update]", e.message);
+    updateDl = null;
+    pushUpdate();
+    openUpdate(); // 예전처럼 — 페이지에서 받으면 된다
+    return { ok: false, reason: `${e.message} — 릴리스 페이지를 열었어요` };
+  }
+}
+
+/** Windows 알림을 누르면 — 팝오버를 열어 띠의 [⬇ 업데이트]를 보여 준다 */
+function showUpdate() {
+  if (save.updateSkip) {
+    save.updateSkip = null;
+    writeSave();
+    pushUpdate();
+  }
+  if (win && !win.isDestroyed()) showNearTray();
 }
 
 function pushUpdate() {
@@ -4005,8 +4074,8 @@ async function askUpdate() {
     writeSave();
     if (save.notifyEnabled && Notification.isSupported()) {
       try {
-        updateNote = new Notification({ title: `🆕 PokeTokenBar ${fresh.version}`, body: `새 버전이 나왔습니다 (지금 ${CUR_VERSION}). 눌러서 받기`, silent: false });
-        updateNote.on("click", openUpdate);
+        updateNote = new Notification({ title: `🆕 PokeTokenBar ${fresh.version}`, body: canAutoUpdate() ? `새 버전이 나왔습니다 (지금 ${CUR_VERSION}). 눌러서 [⬇ 업데이트] — 받아서 깔고 다시 켭니다` : `새 버전이 나왔습니다 (지금 ${CUR_VERSION}). 눌러서 받기`, silent: false });
+        updateNote.on("click", canAutoUpdate() ? showUpdate : openUpdate);
         updateNote.show();
         notified = true;
       } catch (e) {
@@ -4037,11 +4106,11 @@ async function checkUpdateNow({ tell = false } = {}) {
   }
   if (tell && !r.notified) {
     const title = !r.ok ? "새 버전을 확인하지 못했습니다" : r.version ? `🆕 PokeTokenBar ${r.version}` : "✅ 최신 버전입니다";
-    const body = !r.ok ? "인터넷 연결을 확인하고 잠시 뒤 다시 눌러 주세요" : r.version ? `새 버전이 나왔습니다 (지금 ${CUR_VERSION}). 눌러서 받기` : `지금 v${CUR_VERSION}이 가장 새 버전입니다`;
+    const body = !r.ok ? "인터넷 연결을 확인하고 잠시 뒤 다시 눌러 주세요" : r.version ? `새 버전이 나왔습니다 (지금 ${CUR_VERSION}). ${canAutoUpdate() ? "눌러서 [⬇ 업데이트]" : "눌러서 받기"}` : `지금 v${CUR_VERSION}이 가장 새 버전입니다`;
     try {
       if (!Notification.isSupported()) throw new Error("no notification");
       updateNote = new Notification({ title, body, silent: true });
-      if (r.ok && r.version) updateNote.on("click", openUpdate);
+      if (r.ok && r.version) updateNote.on("click", canAutoUpdate() ? showUpdate : openUpdate);
       updateNote.show();
     } catch {
       dialog.showMessageBox({ type: "info", title: "PokeTokenBar", message: title, detail: body });
@@ -5898,7 +5967,9 @@ function buildMenu() {
   });
   return Menu.buildFromTemplate([
     ...(updateInfo
-      ? [{ label: `🆕 새 버전 ${updateInfo.version} 받기`, click: openUpdate }]
+      ? [canAutoUpdate()
+          ? { label: updateDl ? `⬇ 새 버전 ${updateInfo.version} 받는 중…` : `⬇ 새 버전 ${updateInfo.version}로 업데이트`, enabled: !updateDl, click: () => installUpdate() }
+          : { label: `🆕 새 버전 ${updateInfo.version} 받기`, click: openUpdate }]
       : [{ label: `🔄 새 버전 확인 (지금 v${CUR_VERSION})`, enabled: !updateBusy, click: () => checkUpdateNow({ tell: true }).catch((e) => console.error("[update]", e.message)) }]),
     { type: "separator" },
     { label: save.petVisible ? "펫 숨기기" : "바탕화면에 펫 띄우기", click: () => togglePet() },
@@ -6237,6 +6308,8 @@ app.whenReady().then(async () => {
   ipcMain.on("open-data-folder", () => shell.openPath(app.getPath("userData")));
   // 새 버전 — 받기(릴리스 페이지) · 이 버전은 그만 알리기
   ipcMain.on("update-open", openUpdate);
+  // ⬇ 업데이트 — 받아서 깔고 다시 켠다. 설치본이 아니면 페이지를 연다
+  ipcMain.handle("update-install", () => installUpdate());
   // 🔄 지금 확인(📢 새 소식) — 결과는 글자로 돌려준다
   ipcMain.handle("update-check", () => checkUpdateNow());
   // 📊 주간 리포트 — key 가 없으면 이번 주

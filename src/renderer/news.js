@@ -352,7 +352,7 @@
       out.textContent = "확인하지 못했습니다 — 인터넷 연결을 보고 잠시 뒤 다시 눌러 주세요";
     } else if (r.version) {
       out.className = "newschk new";
-      out.textContent = `🆕 v${r.version}이 나왔습니다 — 위 띠의 [받기]`;
+      out.textContent = `🆕 v${r.version}이 나왔습니다 — 위 띠의 단추로 업데이트`;
     } else {
       out.className = "newschk ok";
       out.textContent = `✅ v${r.current}이 가장 새 버전입니다`;

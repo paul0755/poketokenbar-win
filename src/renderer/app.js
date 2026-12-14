@@ -1434,8 +1434,20 @@ function renderUpdate(u) {
   if (!show) return;
   $("updVer").textContent = "v" + u.version;
   $("updCur").textContent = "지금 v" + u.current;
+  // ⬇ 업데이트 — 받아서 깔고 다시 켠다(설치본). 아니면 예전처럼 릴리스 페이지
+  const go = $("updGo"), dl = u.dl;
+  go.disabled = Boolean(dl);
+  go.style.setProperty("--p", dl ? dl.pct + "%" : "0%");
+  go.classList.toggle("dl", Boolean(dl));
+  go.textContent = dl ? (dl.installing ? "설치하고 다시 켜는 중…" : `받는 중 ${dl.pct}%`) : u.auto ? "⬇ 업데이트" : "받기";
+  go.title = u.auto ? "새 버전을 받아 설치하고 앱을 다시 켭니다" : "릴리스 페이지를 엽니다";
+  $("updSkip").hidden = Boolean(dl);
 }
-$("updGo").onclick = () => window.ptb.updateOpen();
+$("updGo").onclick = async () => {
+  const r = await window.ptb.updateInstall().catch(() => null);
+  if (r && r.installing) toast("⬇ 다 받았어요 — 설치하고 다시 켭니다", "shiny");
+  else if (r && !r.ok) toast("업데이트하지 못했어요: " + r.reason);
+};
 $("updSkip").onclick = () => {
   $("upd").hidden = true;
   window.ptb.updateSkip();
