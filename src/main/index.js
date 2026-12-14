@@ -29,6 +29,7 @@ const raidbattle = require("./raidbattle");
 const room = require("./room");
 const avatar = require("./avatar"); // 🧑 트레이너 아바타 — 부품 번호
 const titles = require("./titles"); // 🎖️ 칭호
+const quiz = require("./quiz"); // 🧠 오늘의 개발 퀴즈
 const HALL = require("./hall.json"); // 길드 홀 꾸미기 카탈로그 — 서버와 같은 파일
 const burning = require("./burning");
 const gym = require("./gym");
@@ -319,6 +320,36 @@ const CANDY_FEED = 10_000_000;
  * 화폐는 실제로 쓴 토큰이어야 한다는 원칙(CANDY_PER)을 지킨다.
  */
 const BATTLE_REWARDS_PER_DAY = 5;
+
+/*
+ * 🧠 오늘의 개발 퀴즈(quiz.js) — 하루 한 문제. 보상은 모두 이 PC 세이브에서 준다(서버 · 코인을 쓰지 않는다).
+ * 맞히면 사탕(어려운 날 더), 7일 연속 정답마다 ⚡ 메가 에너지 + 사탕. 칭호는 titles.js(맞힌 수 · 연속 기록)
+ */
+const QUIZ_CANDY = { easy: 2, mid: 2, hard: 3 };
+const QUIZ_STREAK = 7; // 이만큼 연속으로 맞힐 때마다
+const QUIZ_STREAK_CANDY = 5;
+const QUIZ_MEGA_FULL = 3; // ⚡ 가 가득이거나 디지털 월드라 못 줄 때 대신 주는 사탕
+const quizView = () => ({ ...quiz.view(save, todayKey()), candy: QUIZ_CANDY, every: QUIZ_STREAK, cur: CUR.icon });
+function quizAnswer(i) {
+  const r = quiz.answer(save, todayKey(), i);
+  if (r.already) return { ok: false, reason: "오늘 문제는 이미 풀었습니다. 내일 새 문제가 나옵니다" };
+  if (r.bad) return { ok: false, reason: "보기를 골라 주세요" };
+  const got = [];
+  if (r.ok) {
+    let c = QUIZ_CANDY[r.tier] || 2;
+    got.push(`${CUR.icon}${c}`);
+    if (r.streak % QUIZ_STREAK === 0) {
+      c += QUIZ_STREAK_CANDY;
+      if (!world.isDigimon && megaEnergy() < mega.MAX) { save.megaEnergy = megaEnergy() + 1; got.push(`⚡ 메가 에너지 1 + ${CUR.icon}${QUIZ_STREAK_CANDY} (${r.streak}일 연속!)`); }
+      else { c += QUIZ_MEGA_FULL; got.push(`${CUR.icon}${QUIZ_STREAK_CANDY + QUIZ_MEGA_FULL} (${r.streak}일 연속! ${world.isDigimon ? "" : "⚡ 가득이라 사탕으로"})`.replace(" )", ")")); }
+    }
+    save.candyBonus = (save.candyBonus ?? 0) + c;
+  }
+  save.quiz.got = got; // 오늘 받은 것 — 카드에 남긴다(새 칭호 알림이 토스트를 덮어도 보이게)
+  writeSave();
+  refresh(true); // 사탕 · 새 칭호(titleView 가 준다) · 홈 퀴즈 칸
+  return { ok: true, right: r.ok, answer: r.answer, e: r.e, streak: r.streak, got, quiz: quizView() };
+}
 
 /**
  * 실시간 배틀 중계 서버 기본 주소 — server/ 를 Cloudflare 에 올린 것.
@@ -1194,6 +1225,8 @@ function titleCtx() {
     legend: bx.filter((m) => !isEggMon(m) && (poke.LINES[m.line] || {}).legendary).length,
     mega: world.isDigimon ? 0 : bx.filter((m) => mega.stoneForm(m.hold)).length,
     tokens: lastTotal || 0,
+    quizRight: (save.quiz || {}).right || 0, // 🧠 퀴즈 맞힌 수
+    quizBest: (save.quiz || {}).best || 0, // 🧠 퀴즈 가장 긴 연속 정답
   };
 }
 /** 칭호 보기 — 새로 넘긴 조건이 있으면 이때 준다(fresh: 화면이 "새 칭호" 알림을 띄운다) */
@@ -3785,6 +3818,7 @@ async function buildStats() {
     burning: burning.status(new Date(), burn),
     online: onlineCfg(),
     checkin: { done: save.checkinDay === dayKey(new Date()) }, // 홈의 🗓 출석 버튼
+    quiz: quizView(), // 🧠 오늘의 개발 퀴즈 — 홈
     friend: {
       team: save.friendTeam,
       trainer: save.trainerName || "",
@@ -6028,6 +6062,7 @@ app.whenReady().then(async () => {
   // 코인 지갑 · 상점에 팔기 · 길드 몰
   ipcMain.handle("wallet-info", () => walletInfo());
   ipcMain.handle("wallet-checkin", () => walletCheckin());
+  ipcMain.handle("quiz-answer", (_e, i) => quizAnswer(i));
   ipcMain.handle("wallet-exchange", (_e, n) => walletExchange(n));
   ipcMain.handle("wallet-buy-candy", (_e, n) => walletBuyCandy(n));
   ipcMain.handle("shop-sell", (_e, id) => shopSell(String(id || "")));

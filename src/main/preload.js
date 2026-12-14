@@ -94,6 +94,7 @@ contextBridge.exposeInMainWorld("ptb", {
   // 코인 지갑 · 상점에 팔기 · 길드 몰
   walletInfo: () => ipcRenderer.invoke("wallet-info"),
   walletCheckin: () => ipcRenderer.invoke("wallet-checkin"),
+  quizAnswer: (i) => ipcRenderer.invoke("quiz-answer", i), // 🧠 오늘의 개발 퀴즈
   walletBuyCandy: (n) => ipcRenderer.invoke("wallet-buy-candy", n),
   walletExchange: (n) => ipcRenderer.invoke("wallet-exchange", n),
   shopSell: (id) => ipcRenderer.invoke("shop-sell", id),

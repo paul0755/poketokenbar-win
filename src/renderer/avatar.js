@@ -235,6 +235,15 @@
     catband(g, c) { g.row(4, 6, 17, c); for (const x0 of [6, 15]) { g.rect(x0, 2, 3, 2, c); g.set(x0 + 1, 1, c); g.set(x0 + 1, 2, "#ffb3c8"); } },
     beret(g, c, d) { g.row(2, 6, 16, c); g.row(3, 5, 17, c); g.row(4, 5, 17, d); g.set(11, 1, c); g.row(2, 7, 9, tone(c, 0.3)); },
     raidcap(g, c, d, v) { const k = "#3a3d46", kd = "#1f2128", r = "#e5484d"; g.rect(6, 2, 12, 4, k); g.row(1, 8, 15, k); if (v === "back") { g.row(6, 7, 16, kd); return; } g.row(6, 4, 17, kd); g.row(5, 4, 5, kd); for (const x of [11, 13, 15]) { g.set(x, 2, r); g.set(x - 1, 3, r); g.set(x - 2, 4, r); } },
+    // 🎧 헤드셋 — 🧠 개발 퀴즈 30일 연속(개근 퀴즈왕). 귀덮개가 모자 색
+    headset(g, c, d, v) {
+      const k = "#8a8f9e", kd = "#5d6170";
+      g.row(1, 8, 15, k); g.row(2, 7, 7, k); g.row(2, 16, 16, k); g.set(10, 1, "#c4c8d2");
+      if (v === "side") { g.rect(12, 2, 1, 6, kd); g.rect(11, 8, 3, 4, c); g.rect(11, 11, 3, 1, d); g.row(13, 7, 10, kd); g.set(6, 13, "#e5484d"); return; }
+      g.rect(6, 3, 1, 5, kd); g.rect(17, 3, 1, 5, kd);
+      g.rect(4, 8, 3, 4, c); g.rect(17, 8, 3, 4, c); g.row(11, 4, 6, d); g.row(11, 17, 19, d);
+      if (v !== "back") { g.row(13, 5, 8, kd); g.set(9, 13, "#e5484d"); } // 마이크
+    },
   };
 
   /* ---------- 소품 — front: 얼굴 · 몸 위, back: 몸 뒤(앞 · 옆 보기). 보기마다 다르다 ---------- */
@@ -270,6 +279,13 @@
     },
     megaband: { front(g, v) { if (v === "back") { g.row(21, 16, 17, GOLD); return; } g.row(21, 6, 7, GOLD); g.set(6, 20, "#7fe3ff"); g.set(7, 20, "#ff8fc0"); } },
     starglass: { front(g, v) { if (v !== "back") lenses(g, v, "#ff5c8a", true, "#ffe3ec", true); else { g.set(6, 10, "#ff5c8a"); g.set(17, 10, "#ff5c8a"); } } },
+    // 🤓 뿔테 안경 — 🧠 개발 퀴즈 50번 정답(시니어 개발자). 굵은 윗테
+    nerdglass: { front(g, v) {
+      const k = "#2a1f1a";
+      if (v === "back") { g.set(6, 10, k); g.set(17, 10, k); return; }
+      lenses(g, v, k, false);
+      for (const x of v === "side" ? [6] : [7, 13]) { g.row(9, x - 1, x + 4, k); g.set(x + 1, 10, "#cfe3ff"); }
+    } },
   };
 
   /* ---------- 눈 · 입 — 3칸짜리 눈 상자(x = 왼쪽 끝, y 10~12). r: 오른쪽 눈(반짝이 · 속눈썹을 뒤집는다) ---------- */

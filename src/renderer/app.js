@@ -1497,6 +1497,7 @@ window.ptb.onStats((s) => {
   renderUpdate(s.update);
   if (window.ptbNews) window.ptbNews.update(s.news);
   if (window.ptbReport) window.ptbReport.update(s.report);
+  if (window.ptbQuiz) window.ptbQuiz.update(s.quiz); // 🧠 오늘의 개발 퀴즈
   renderCheckin(s);
   renderHome(s);
   $("refreshNow").disabled = false;

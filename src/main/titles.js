@@ -35,6 +35,11 @@ const DEFS = [
   { id: "weektop5", icon: "💸", name: "토큰 재벌", n: "weekTop", at: 5, desc: "길드 주간 1위 5번" },
   { id: "tok1e8", icon: "🔥", name: "1억 토큰 클럽", n: "tokens", at: 1e8, desc: "누적 토큰 1억" },
   { id: "tok1e9", icon: "🌋", name: "10억 토큰 클럽", n: "tokens", at: 1e9, desc: "누적 토큰 10억" },
+  // 🧠 오늘의 개발 퀴즈(quiz.js) — 홈의 퀴즈 칸
+  { id: "quiz10", icon: "🌱", name: "주니어 개발자", n: "quizRight", at: 10, desc: "오늘의 개발 퀴즈 10번 정답" },
+  { id: "quiz50", icon: "💻", name: "시니어 개발자", n: "quizRight", at: 50, desc: "오늘의 개발 퀴즈 50번 정답" },
+  { id: "quiz150", icon: "📚", name: "걸어다니는 공식 문서", n: "quizRight", at: 150, desc: "오늘의 개발 퀴즈 150번 정답" },
+  { id: "quizday30", icon: "🔥", name: "개근 퀴즈왕", n: "quizBest", at: 30, desc: "오늘의 개발 퀴즈 30일 연속 정답" },
   // 💞 커플 — 커플일 때만. 헤어지면 지운다(index.js coupleTitlesDrop)
   { id: "couple", icon: "💞", name: "커플", n: "couple", at: 1, desc: "💞 커플 맺기" },
   { id: "couple100", icon: "💍", name: "100일", n: "couple", at: 100, desc: "💞 커플 100일" },

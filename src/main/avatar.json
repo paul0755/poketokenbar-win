@@ -45,7 +45,8 @@
     { "id": "straw", "name": "밀짚모자" },
     { "id": "catband", "name": "고양이 머리띠" },
     { "id": "beret", "name": "베레모" },
-    { "id": "raidcap", "name": "레이드 모자", "unlock": "title:lasthit", "how": "🗡️ 레이드 보스 막타(막타 장인 칭호)" }
+    { "id": "raidcap", "name": "레이드 모자", "unlock": "title:lasthit", "how": "🗡️ 레이드 보스 막타(막타 장인 칭호)" },
+    { "id": "headset", "name": "헤드셋", "unlock": "title:quizday30", "how": "🧠 개발 퀴즈 30일 연속 정답(개근 퀴즈왕 칭호)" }
   ],
   "acc": [
     { "id": "none", "name": "없음" },
@@ -54,7 +55,8 @@
     { "id": "backpack", "name": "가방" },
     { "id": "scarf", "name": "목도리" },
     { "id": "megaband", "name": "메가 팔찌", "unlock": "title:mega", "how": "💎 메가스톤을 지닌 아이(메가 진화자 칭호)" },
-    { "id": "starglass", "name": "반짝 안경", "unlock": "title:shiny1", "how": "✨ 색이 다른 아이(반짝반짝 칭호)" }
+    { "id": "starglass", "name": "반짝 안경", "unlock": "title:shiny1", "how": "✨ 색이 다른 아이(반짝반짝 칭호)" },
+    { "id": "nerdglass", "name": "뿔테 안경", "unlock": "title:quiz50", "how": "🧠 개발 퀴즈 50번 정답(시니어 개발자 칭호)" }
   ],
   "e": [
     { "id": "dot", "name": "기본" },
