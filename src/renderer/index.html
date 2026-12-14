@@ -50,8 +50,8 @@
   /* 기본 폭(400)에서는 탭 줄이 꽉 찬다 — 알약은 그림만, 탭 사이는 조금씩 좁힌다(⚙ · ✕ 가 밀려나지 않게) */
   @media (max-width: 460px) {
     nav { padding-left: 8px; padding-right: 8px; }
-    nav button { padding-left: 7px; padding-right: 7px; }
-    nav .ico { padding-left: 6px; padding-right: 6px; }
+    nav button { padding-left: 6px; padding-right: 6px; }
+    nav .ico { padding-left: 4px; padding-right: 4px; } /* ❓ 가이드가 늘어 — 400px 에서도 한 줄에 */
     nav .world-btn { margin-right: 2px; padding: 3px 6px; }
     nav .world-btn i { display: none; }
   }
@@ -239,6 +239,40 @@
   .newschk.ok { color: #6ee7a0; }
   .newschk.new { color: #ffd166; }
   .newschk.bad { color: #ff8a8a; }
+  /* ❓ 가이드 — 온보딩 창(guide.js). 실제 화면 그림 위에 빨간 번호 상자 */
+  .gd-ov { position: fixed; inset: 0; z-index: 900; display: flex; padding: 8px; background: rgba(6,7,10,.72); backdrop-filter: blur(2px); }
+  .gd-ov[hidden] { display: none; }
+  .gd-card { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.5); overflow: hidden; }
+  .gd-top { display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); }
+  .gd-top .t { font-size: 14px; font-weight: 800; }
+  .gd-top .t small { margin-left: 4px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .gd-top .n { margin-left: auto; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .gd-top .x { padding: 2px 6px; font-size: 13px; color: var(--muted); background: none; border: 0; cursor: pointer; }
+  .gd-top .x:hover { color: var(--text); }
+  .gd-body { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 12px 6px; }
+  .gshot { position: relative; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; line-height: 0; }
+  .gshot img { width: 100%; display: block; user-select: none; }
+  .gshot .gb { position: absolute; box-sizing: border-box; border: 2px solid #ff3b3b; border-radius: 7px; box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 0 10px rgba(255,59,59,.35); cursor: pointer; transition: opacity .15s, box-shadow .15s; }
+  .gshot .gb b { position: absolute; left: -7px; top: -7px; width: 17px; height: 17px; border-radius: 50%; background: #ff3b3b; color: #fff; font: 800 10.5px/17px system-ui, sans-serif; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+  .gd-body.focusing .gb:not(.hot) { opacity: .25; }
+  .gd-body .gb.hot { box-shadow: 0 0 0 2px rgba(255,59,59,.35), 0 0 16px rgba(255,59,59,.6); }
+  .glist { margin: 10px 0 2px; padding: 0; list-style: none; }
+  .glist li { display: flex; gap: 9px; padding: 6px 6px; border-radius: 8px; font-size: 12px; line-height: 1.45; }
+  .glist li.hot { background: var(--card); }
+  .glist .gnum { flex-shrink: 0; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; background: #ff3b3b; color: #fff; font-size: 10.5px; line-height: 18px; text-align: center; }
+  .glist li b:not(.gnum), .gtips li b { display: block; }
+  .glist li span, .gtips li span { color: var(--muted); font-size: 11.5px; }
+  .gnote { margin: 6px 0 2px; font-size: 10.5px; color: var(--dim); }
+  .gtips { margin: 0; padding: 0; list-style: none; }
+  .gtips li { display: flex; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--line); font-size: 12.5px; line-height: 1.5; }
+  .gtips .ic { flex-shrink: 0; width: 22px; text-align: center; font-size: 17px; }
+  .gd-foot { display: flex; align-items: center; gap: 6px; padding: 8px 12px 10px; border-top: 1px solid var(--line); }
+  .gd-foot .dots { flex: 1; display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; }
+  .gd-foot .dots button { width: 7px; height: 7px; padding: 0; border: 0; border-radius: 50%; background: var(--line); cursor: pointer; }
+  .gd-foot .dots button.on { width: 16px; border-radius: 4px; background: var(--accent); }
+  .gd-foot .gbtn { padding: 6px 10px; font: inherit; font-size: 11.5px; font-weight: 700; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; white-space: nowrap; }
+  .gd-foot .gbtn:disabled { opacity: .35; cursor: default; }
+  .gd-foot .gbtn.pri { color: #1a1a1a; background: var(--accent); border-color: var(--accent); }
   .news-v { margin-bottom: 7px; background: var(--card); border: 1px solid var(--line); border-radius: 11px; overflow: hidden; }
   .news-v.cur { border-color: #3f7d5a; }
   .news-v summary {
@@ -824,6 +858,7 @@
   <button data-tab="jogress" class="jg-tab" title="조그레스 — 두 디지몬을 합쳐 진화시킨다">🧬 합체</button>
   <span class="sp"></span>
   <button class="world-btn" data-tab="world" id="worldBtn" title="세계 바꾸기 — 포켓몬 세계 ⇄ 디지털 월드"><span id="worldIco">🌏</span><i>⇄</i></button>
+  <button class="ico guide-btn" id="guideBtn" title="가이드 — 어떤 기능이 있고 어디서 쓰나">❓</button>
   <button class="ico news-btn" data-tab="news" title="새 소식 — 버전마다 바뀐 점">📢<i class="dot" id="newsDot" hidden></i></button>
   <button class="ico" id="gear" title="설정">⚙</button>
   <button class="ico" id="close" title="닫기 (Esc)">✕</button>
@@ -1450,6 +1485,19 @@
 
 <div id="toast"></div>
 
+<!-- ❓ 가이드(guide.js) — 화면 그림 위 번호 상자로 기능을 보여 주는 온보딩 창 -->
+<div class="gd-ov" id="guideOv" hidden>
+  <div class="gd-card" role="dialog" aria-label="가이드">
+    <div class="gd-top"><span class="t" id="gdT"></span><span class="n" id="gdN"></span><button class="x" id="gdX" title="닫기 (Esc)">✕</button></div>
+    <div class="gd-body" id="gdBody"></div>
+    <div class="gd-foot">
+      <button class="gbtn" id="gdPrev">◀</button>
+      <div class="dots" id="gdDots"></div>
+      <button class="gbtn" id="gdGo" hidden>이 화면으로</button>
+      <button class="gbtn pri" id="gdNext">다음 ▶</button>
+    </div>
+  </div>
+</div>
 <script src="egg.js"></script>
 <script src="ballart.js"></script>
 <script src="news.js"></script>
@@ -1471,3 +1519,4 @@
 <script src="boss.js"></script>
 <script src="mall.js"></script>
 <script src="couple.js"></script>
+<script src="guide.js"></script>

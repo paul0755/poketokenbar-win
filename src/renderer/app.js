@@ -1562,6 +1562,7 @@ window.ptb.onStats((s) => {
   for (const el of document.querySelectorAll(".mw")) el.textContent = monWord();
   renderUpdate(s.update);
   if (window.ptbNews) window.ptbNews.update(s.news);
+  if (window.ptbGuide) window.ptbGuide.update(s); // ❓ 가이드 — 지금 세계
   if (window.ptbReport) window.ptbReport.update(s.report);
   if (window.ptbQuiz) window.ptbQuiz.update(s.quiz); // 🧠 오늘의 개발 퀴즈
   renderCheckin(s);
