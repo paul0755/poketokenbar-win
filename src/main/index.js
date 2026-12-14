@@ -20,9 +20,11 @@ const update = require("./update");
 const backup = require("./backup");
 const battle = require("./battle");
 const mega = require("./mega"); // 💎 메가진화
+const forms = require("./forms"); // 🔄 폼 체인지 — 로토무 · 영물폼 · 블랙/화이트 큐레무
 const enhance = require("./enhance"); // ✨ 강화 · 💊 특성캡슐
 const AB = require("./ability");
 const SPECIES = require("./species.json");
+const MOVES = require("./moves.json"); // 🔄 로토무 폼 전용 기술 이름
 const wild = require("./wild");
 const friend = require("./friend");
 const raidbattle = require("./raidbattle");
@@ -1219,7 +1221,7 @@ function guildTeamCode() {
   if (!m || isEggMon(m)) return "";
   const grown = box.effOf(m, growthSpeed());
   const p = profile.build(box.withLv(m, growthSpeed()), grown);
-  const key = [m.id, poke.stageFor(grown, m.line), p ? p.level : 0, (m.tmMoves || []).length, (m.moveSet || []).join("."), (m.moveForgot || []).join("."), m.nature, save.trainerName, m.hold || "", m.shade ? "shade" : "", megaOn()].join("|");
+  const key = [m.id, poke.stageFor(grown, m.line), p ? p.level : 0, (m.tmMoves || []).length, (m.moveSet || []).join("."), (m.moveForgot || []).join("."), m.nature, save.trainerName, m.hold || "", m.shade ? "shade" : "", megaOn(), m.form || ""].join("|");
   if (guildTeam.key !== key) guildTeam = { key, code: friend.encode(codeMon(m), grown, save.trainerName) };
   return guildTeam.code;
 }
@@ -1239,7 +1241,7 @@ function guildBenchCodes() {
     .sort((a, b) => b.lv - a.lv || b.grown - a.grown)
     .slice(0, RAID_LINEUP - 1);
   const rows = pick.map(({ m, grown, p }) => {
-    return { m, grown, key: [m.id, poke.stageFor(grown, m.line), p ? p.level : 0, (m.tmMoves || []).length, (m.moveSet || []).join("."), (m.moveForgot || []).join("."), m.nature, m.hold || "", m.shade ? "shade" : ""].join("|") };
+    return { m, grown, key: [m.id, poke.stageFor(grown, m.line), p ? p.level : 0, (m.tmMoves || []).length, (m.moveSet || []).join("."), (m.moveForgot || []).join("."), m.nature, m.hold || "", m.shade ? "shade" : "", m.form || ""].join("|") };
   });
   const key = rows.map((x) => x.key).join(",") + "|" + save.trainerName + "|" + megaOn();
   if (guildBench.key !== key) guildBench = { key, codes: rows.map(({ m, grown }) => friend.encode(codeMon(m), grown, save.trainerName)) };
@@ -2266,6 +2268,7 @@ function sellable(id) {
   if (save.box.length <= 1) return { ok: false, reason: "마지막 한 마리는 팔 수 없습니다" };
   if (isEggMon(m)) return { ok: false, reason: "알은 팔 수 없습니다" };
   if (m.fav) return { ok: false, reason: "즐겨찾기한 아이는 팔 수 없습니다. 박스에서 ♥ 를 먼저 풀어 주세요" };
+  if (m.fused) return { ok: false, reason: FUSED_NO };
   return { ok: true, m };
 }
 
@@ -2308,7 +2311,16 @@ function monPayload(m) {
     eggMoves: m.eggMoves || [], tmMoves: m.tmMoves || [], grown: Math.round(grown), lvGrown: lv > grown ? Math.round(lv) : null,
     hold: m.hold === "everstone", ot: m.ot || save.trainerName || "", caughtAt: m.caughtAt || null,
     plus: m.plus || 0,
+    form: soloForm(m.line, m.form), // 🔄 폼(로토무 · 영물폼) — 옛 서버는 버린다(원래 모습으로 팔린다)
   };
+}
+
+/** 🔄 몰에 싣거나 받을 수 있는 폼 — 그 라인의 것, 짝이 필요 없는 것(블랙/화이트 큐레무는 합체라 팔 수 없다). 아니면 null */
+function soloForm(line, key) {
+  if (typeof key !== "string" || !key) return null;
+  const L = poke.LINES[line];
+  const f = L && (L.ids || []).map((d) => d && forms.find(d, key)).find(Boolean);
+  return f && !f.partner ? f.key : null;
 }
 
 /**
@@ -2330,6 +2342,7 @@ function addMon(p, { evolve = false } = {}) {
     ot: p.ot || "", traded: evolve ? new Date().toISOString().slice(0, 10) : undefined,
   };
   if (Number.isInteger(p.plus) && p.plus >= 1 && p.plus <= 5) m.plus = p.plus; // ✨ 강화 +N — 옛 서버 · 옛 앱이 올린 매물엔 없다(+0)
+  if (soloForm(p.line, p.form)) m.form = p.form; // 🔄 폼 그대로
   if (p.hold) {
     const cap = poke.stoneCap(m.line, grown);
     if (cap != null) Object.assign(m, { hold: "everstone", holdCap: cap, fed: Math.max(grown, p.lvGrown || 0) });
@@ -2574,7 +2587,7 @@ function statueDex() {
 const statueImages = new Map();
 async function statueImage(dexId, shiny = false) {
   dexId = Number(dexId);
-  if (!Number.isInteger(dexId) || dexId < 1 || dexId > 1100) return null;
+  if (!Number.isInteger(dexId) || dexId < 1 || (dexId > 1100 && !forms.byId(dexId))) return null; // 🔄 폼 번호(10008 …)도
   const key = dexId + (shiny ? ":s" : "");
   if (!statueImages.has(key)) {
     statueImages.set(key, (async () => {
@@ -2721,6 +2734,7 @@ function enhanceMon(targetId, matId) {
   if (!t || !x) return { ok: false, reason: "없는 아이입니다" };
   if (x.id === t.id || x.line !== t.line) return { ok: false, reason: "같은 라인의 다른 아이만 넣을 수 있습니다" };
   if (x.fav) return { ok: false, reason: "즐겨찾기한 아이는 재료로 쓸 수 없습니다. ♥ 를 먼저 풀어 주세요" };
+  if (x.fused) return { ok: false, reason: FUSED_NO };
   if (inDuel(x.id)) return { ok: false, reason: "결투 중인 아이는 재료로 쓸 수 없습니다" };
   if ((t.plus || 0) >= enhance.PLUS_MAX) return { ok: false, reason: `이미 +${enhance.PLUS_MAX} 입니다` };
   const r = enhance.step(t, slotsOf(t));
@@ -3489,6 +3503,7 @@ function hatch(minStars = 0, legend = false) {
  */
 function buy(itemId) {
   if (mega.isStone(itemId)) return buyStone(itemId);
+  if (String(itemId).startsWith("tool-")) return buyTool(itemId); // 🔄 폼 도구
   const item = SHOP.find((x) => x.id === itemId);
   if (!item) return { ok: false, reason: "없는 물건" };
   if (item.once && save.charm) return { ok: false, reason: "이미 가지고 있습니다" };
@@ -3581,6 +3596,148 @@ function buyStone(itemId) {
   refresh(true);
   pushShop();
   return { ok: true, message: `${battle.josa(f.stoneName, "을를")} 샀습니다 (가진 수 ${save.items[itemId]}) — 박스 › 상세에서 지니게 하세요` };
+}
+
+/* ---------------- 🔄 폼 체인지 (forms.js) ---------------- */
+
+const toolHave = (id) => Boolean((save.items || {})[id]);
+
+/** 이 아이의 지금 도감 번호(폼이어도 원래 번호). 알이면 null */
+function baseDexOf(m) {
+  const d = poke.describe(box.effOf(m, growthSpeed()), m.line, poke.look(m));
+  return d.stage.key === "egg" ? null : d.dex || d.dexId;
+}
+
+/** 🧬 큐레무와 합체할 수 있는 아이 — 레시라무 · 제크로무(알 X · 키우는 중 X · 결투 중 X) */
+function fusePartners(kyurem) {
+  return save.box.filter((x) => {
+    if (x.id === kyurem.id || x.fused || inDuel(x.id) || x.id === save.activeId) return false;
+    const dex = baseDexOf(x);
+    return forms.byDex(646).some((f) => f.partner === dex);
+  });
+}
+
+/** 박스 상세의 🔄 폼 칸 — 폼이 있는 종일 때만 */
+function formBox(m, d) {
+  if (world.isDigimon || d.stage.key === "egg") return null;
+  const dex = d.dex || d.dexId;
+  if (!forms.hasForms(dex)) return null;
+  const tool = forms.toolFor(dex);
+  const out = { tool: { id: tool.id, name: tool.name, icon: tool.icon }, have: toolHave(tool.id), cur: d.form || null, name: d.name };
+  if (tool.id === "dna-splicers") {
+    const f = m.fused ? forms.find(dex, m.form) : null;
+    out.fused = m.fused ? { name: m.fused.nick || poke.describe(box.effOf(m.fused, growthSpeed()), m.fused.line, poke.look(m.fused)).name, form: f ? f.name : null } : null;
+    out.partners = m.fused ? [] : fusePartners(m).map((x) => {
+      const dx = baseDexOf(x);
+      const f2 = forms.byDex(646).find((y) => y.partner === dx);
+      return { id: x.id, name: x.nick || poke.describe(box.effOf(x, growthSpeed()), x.line, poke.look(x)).name, form: f2.name, fav: Boolean(x.fav) };
+    });
+  } else {
+    out.opts = [
+      { key: "", name: forms.BASE_NAME[dex] || d.name, on: !d.form },
+      ...forms.byDex(dex).map((f) => ({ key: f.key, name: f.name, short: f.short, on: d.form === f.key, move: f.move && MOVES[f.move] ? MOVES[f.move].n : null })),
+    ];
+  }
+  return out;
+}
+
+/** 🔄 폼 바꾸기 — 📖 로토무 카탈로그 · 🪞 비추는거울. key 가 "" 이면 원래 모습 */
+function formSet(id, key) {
+  if (world.isDigimon) return { ok: false, reason: "디지털 월드에는 폼 체인지가 없습니다" };
+  const m = box.find(save.box, id);
+  if (!m) return { ok: false, reason: "없는 아이입니다" };
+  const dex = baseDexOf(m);
+  const tool = dex ? forms.toolFor(dex) : null;
+  if (!tool || tool.id === "dna-splicers") return { ok: false, reason: "이 아이는 폼을 바꿀 수 없습니다" };
+  if (!toolHave(tool.id)) return { ok: false, reason: `${battle.josa(tool.name, "이가")} 없습니다. 상점에서 살 수 있습니다` };
+  const f = key ? forms.find(dex, key) : null;
+  if (key && !f) return { ok: false, reason: "없는 폼입니다" };
+  if (inDuel(m.id)) return { ok: false, reason: "결투 중에는 폼을 바꿀 수 없습니다" };
+  if ((m.form || "") === (key || "")) return { ok: true, message: "이미 그 모습입니다" };
+  const before = poke.describe(box.effOf(m, growthSpeed()), m.line, poke.look(m)).name;
+  if (f) m.form = f.key;
+  else delete m.form;
+  const after = poke.describe(box.effOf(m, growthSpeed()), m.line, poke.look(m)).name;
+  writeSave();
+  syncPets();
+  refresh(true);
+  const mv = f && f.move && MOVES[f.move] ? ` — 전용 기술 ${MOVES[f.move].n}을(를) 늘 씁니다` : "";
+  return { ok: true, message: `${tool.icon} ${m.nick ? m.nick + "의 모습이 " : ""}${before} → ${after}${mv}` };
+}
+
+/** 🧬 유전자쐐기 — 큐레무 + 제크로무/레시라무. 짝은 박스에서 빠져 큐레무 안에(m.fused) 들어간다 */
+function formFuse(id, partnerId) {
+  if (world.isDigimon) return { ok: false, reason: "디지털 월드에는 폼 체인지가 없습니다" };
+  const m = box.find(save.box, id);
+  if (!m || baseDexOf(m) !== 646) return { ok: false, reason: "큐레무만 합체할 수 있습니다" };
+  if (!toolHave("dna-splicers")) return { ok: false, reason: "유전자쐐기가 없습니다. 상점에서 살 수 있습니다" };
+  if (m.fused) return { ok: false, reason: "이미 합체해 있습니다" };
+  if (inDuel(m.id)) return { ok: false, reason: "결투 중에는 합체할 수 없습니다" };
+  const x = box.find(save.box, partnerId);
+  if (!x) return { ok: false, reason: "없는 아이입니다" };
+  if (x.id === save.activeId) return { ok: false, reason: "키우는 중인 아이는 합체할 수 없습니다. 다른 아이를 키우게 한 뒤 해 주세요" };
+  if (!fusePartners(m).some((y) => y.id === x.id)) return { ok: false, reason: "레시라무나 제크로무만 합체할 수 있습니다" };
+  const f = forms.byDex(646).find((y) => y.partner === baseDexOf(x));
+  const xName = x.nick || poke.describe(box.effOf(x, growthSpeed()), x.line, poke.look(x)).name;
+  // 짝은 박스에서 빠진다 — 놓아주기처럼 펫 · 키우는 아이에서도 정리(지닌 도구 · 기록은 그대로 들고 들어간다)
+  save.box = save.box.filter((y) => y.id !== x.id);
+  save.petIds = (save.petIds || []).filter((y) => y !== x.id);
+  destroyPet(x.id);
+  m.fused = x;
+  m.form = f.key;
+  writeSave();
+  syncPets();
+  refresh(true);
+  pushDex();
+  return { ok: true, message: `🧬 큐레무가 ${battle.josa(xName, "과와")} 합체해 ${f.name}(이)가 됐습니다` };
+}
+
+/** 🧬 분리 — 짝이 박스로 그대로 돌아온다 */
+function formSplit(id) {
+  const m = box.find(save.box, id);
+  if (!m || !m.fused) return { ok: false, reason: "합체해 있지 않습니다" };
+  if (inDuel(m.id)) return { ok: false, reason: "결투 중에는 분리할 수 없습니다" };
+  const x = m.fused;
+  const before = poke.describe(box.effOf(m, growthSpeed()), m.line, poke.look(m)).name;
+  delete m.fused;
+  delete m.form;
+  if (!box.find(save.box, x.id)) save.box.push(x);
+  const xName = x.nick || poke.describe(box.effOf(x, growthSpeed()), x.line, poke.look(x)).name;
+  writeSave();
+  syncPets();
+  refresh(true);
+  pushDex();
+  return { ok: true, message: `🧬 ${before}에서 ${battle.josa(xName, "이가")} 나와 박스로 돌아왔습니다` };
+}
+
+/** 합체해 있어 박스에서 뺄 수 없나 — 놓아주기 · 팔기 · 강화 재료 */
+const FUSED_NO = "합체해 있는 큐레무입니다. 박스 › 상세의 🔄 폼에서 먼저 분리해 주세요";
+
+/** 🔄 상점의 폼 도구 — 박스에 그 도구를 쓸 아이(알 X)가 있을 때만 */
+function toolShop() {
+  if (world.isDigimon) return [];
+  const dexes = new Set(save.box.map(baseDexOf).filter(Boolean));
+  const c = candy();
+  const cost = priceOf(forms.TOOL_PRICE);
+  return Object.values(forms.TOOLS).filter((t) => t.dex.some((d) => dexes.has(d)) || toolHave(t.id)).map((t) => ({
+    id: "tool-" + t.id, name: t.name, icon: t.icon, desc: t.desc + " — 한 번 사면 계속 씁니다. 박스 › 상세의 🔄 폼에서",
+    cost, owned: toolHave(t.id), afford: c.left >= cost,
+  }));
+}
+
+function buyTool(itemId) {
+  const t = forms.TOOLS[String(itemId).replace(/^tool-/, "")];
+  if (!t || world.isDigimon) return { ok: false, reason: "없는 물건" };
+  if (toolHave(t.id)) return { ok: false, reason: "이미 가지고 있습니다" };
+  if (!toolShop().some((x) => x.id === itemId)) return { ok: false, reason: `박스에 ${t.name}을(를) 쓸 아이가 없습니다` };
+  const cost = priceOf(forms.TOOL_PRICE);
+  if (candy().left < cost) return { ok: false, reason: CUR.lack };
+  save.candySpent = (save.candySpent ?? 0) + cost;
+  save.items = { ...(save.items || {}), [t.id]: 1 };
+  writeSave();
+  refresh(true);
+  pushShop();
+  return { ok: true, message: `${t.icon} ${battle.josa(t.name, "을를")} 샀습니다 — 박스 › 상세의 🔄 폼에서 쓰세요` };
 }
 
 /** 💎 상점에 늘어놓을 메가스톤 — 박스에 있는 라인의 것만, 도감 번호 순 */
@@ -3778,7 +3935,8 @@ async function buildStats() {
         attr: d.attr || null, // 🦖 속성 — 연출 색
         fav: Boolean(m.fav),
         legend: d.stage.key !== "egg" && Boolean((poke.LINES[m.line] || {}).legendary), // ⭐ 전설만 보기. 알은 깨기 전까지 모른다
-        dex: d.dexId || 0, // 박스 정렬(도감 번호 순). 알은 0
+        dex: d.dex || d.dexId || 0, // 박스 정렬(도감 번호 순). 알은 0 · 🔄 폼이어도 원래 번호
+        form: formBox(m, d), // 🔄 폼 체인지 — 고를 수 있는 폼 · 도구 · 큐레무 합체
         ratio: d.progress.ratio,
         next: d.progress.next,
         remaining: d.progress.remaining,
@@ -4365,7 +4523,7 @@ async function buildDex() {
   const isSeen = seenTest();
   // 🦖 디지털 월드는 같은 디지몬이 여러 길에 있다 — "보유"는 길이 아니라 지금 박스의 모습 · 졸업한 모습으로
   const ownedIds = world.isDigimon
-    ? new Set([...save.box.map((m) => poke.describe(box.effOf(m, growthSpeed()), m.line).dexId), ...save.graduated.map((g) => g.dexId)])
+    ? new Set([...save.box.map((m) => poke.describe(box.effOf(m, growthSpeed()), m.line).dexId), ...save.graduated.map((g) => (forms.byId(g.dexId) || {}).dex || g.dexId)]) // 🔄 폼으로 졸업했어도 원래 번호
     : null;
   const entries = await Promise.all(
     list.map(async (sp) => {
@@ -4443,6 +4601,7 @@ function pushShop() {
       legend: x.egg === "mythic" ? legendDex() : undefined, // 🏆 모은 전설
     })),
     stones: stoneShop(), // 💎 메가스톤
+    tools: toolShop(), // 🔄 폼 도구
     mega: megaView(),
   });
 }
@@ -6097,6 +6256,10 @@ app.whenReady().then(async () => {
   ipcMain.on("open-shop", openShop);
   ipcMain.on("request-shop", () => pushShop());
   ipcMain.handle("buy", (_e, id) => buy(id));
+  // 🔄 폼 체인지 — 폼 바꾸기 · 🧬 큐레무 합체 · 분리
+  ipcMain.handle("form-set", (_e, id, key) => formSet(String(id || ""), String(key || "")));
+  ipcMain.handle("form-fuse", (_e, id, partnerId) => formFuse(String(id || ""), String(partnerId || "")));
+  ipcMain.handle("form-split", (_e, id) => formSplit(String(id || "")));
   ipcMain.on("open-dex", openDex);
   ipcMain.on("request-dex", () => pushDex());
   /** 박스: 키우는 아이 바꾸기 */
@@ -6277,6 +6440,7 @@ app.whenReady().then(async () => {
     if (!m) return { ok: false, reason: "없는 아이" };
     if (save.box.length <= 1) return { ok: false, reason: "마지막 한 마리는 놓아줄 수 없습니다" };
     if (m.fav) return { ok: false, reason: "즐겨찾기한 아이는 놓아줄 수 없습니다. ♥ 를 먼저 풀어 주세요" };
+    if (m.fused) return { ok: false, reason: FUSED_NO }; // 🧬 안에 든 짝이 같이 사라진다
     holdBack(m); // 지닌 도구는 가방으로
     save.box = save.box.filter((x) => x.id !== id);
     save.petIds = save.petIds.filter((x) => x !== id);

@@ -55,6 +55,7 @@ function cleanMon(m) {
     lvGrown: Number.isFinite(m.lvGrown) && m.lvGrown > m.grown && m.lvGrown <= 5e9 ? Math.round(m.lvGrown) : null,
     hold: m.hold === true, ot: str(m.ot, 16), caughtAt: /^\d{4}-\d{2}-\d{2}$/.test(m.caughtAt) ? m.caughtAt : null,
     plus: isInt(m.plus, 0, 5) ? m.plus : 0,
+    form: typeof m.form === "string" && /^[a-z]{2,12}$/.test(m.form) ? m.form : null, // 🔄 폼(로토무 · 영물폼) — 맞는 폼인지는 받는 앱이 본다
   };
 }
 

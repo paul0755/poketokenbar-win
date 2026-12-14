@@ -166,7 +166,7 @@ export function cleanSnap(m) {
   if (!trainer) return null;
   const mons = (Array.isArray(m.mons) ? m.mons : []).slice(0, 5).map((x) => ({
     line: int(x && x.line, 0, 2000),
-    dexId: int(x && x.dexId, 1, 1100),
+    dexId: int(x && x.dexId, 1, 10300), // 🔄 폼 번호(히트로토무 10008 · 블랙큐레무 10022 …)도 — 그림을 그 번호로 받는다
     name: str(x && x.name, 20),
     shiny: Boolean(x && x.shiny),
     stage: STAGES.includes(x && x.stage) ? x.stage : "baby",
@@ -197,7 +197,7 @@ export function cleanSnap(m) {
     champ: int(m.champ, 0, 100000) ?? 0, // 챔피언 로드에서 챔피언이 된 횟수
     title: typeof m.title === "string" && TITLE_ID.test(m.title) ? m.title : "", // 🎖️ 칭호 번호 — 그림 · 이름은 앱의 titles.js 표
     // 💞 커플 액자 · 커플티에 그릴 커플 상대의 대표 포켓몬(종 · 이로치)과 커플티에 찍는 애칭
-    mate: m.mate && typeof m.mate === "object" && int(m.mate.dexId, 1, 1100) != null ? { dexId: int(m.mate.dexId, 1, 1100), shiny: Boolean(m.mate.shiny), nick: str(m.mate.nick, 8) } : null,
+    mate: m.mate && typeof m.mate === "object" && int(m.mate.dexId, 1, 10300) != null ? { dexId: int(m.mate.dexId, 1, 10300), shiny: Boolean(m.mate.shiny), nick: str(m.mate.nick, 8) } : null,
     av: cleanAvatar(m.av), // 🧑 트레이너 아바타 — 부품 번호만
   };
 }

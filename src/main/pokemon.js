@@ -8,6 +8,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
+const forms = require("./forms"); // 🔄 폼 체인지 — 로토무 · 영물폼 · 블랙/화이트 큐레무
 
 const STAGES = [
   { key: "egg", at: 0, label: "알" },
@@ -273,12 +274,15 @@ function describe(total, lineIndex = 0, opts = {}) {
   const S = stagesOf(lineIndex);
   const i = stageFor(total, lineIndex);
   if (L.single) return describeSingle(L, total, i, opts);
+  const f = i > 0 ? formOf(L.ids[i], opts) : null;
   return {
     line: L.line,
-    name: L.names[i],
+    name: f ? f.name : L.names[i],
     stageIndex: i,
     stage: S[i],
-    dexId: L.ids[i],
+    dexId: f ? f.id : L.ids[i], // 🔄 폼이면 폼 번호 — 그림 · 능력치가 이 번호를 본다
+    dex: L.ids[i], // 도감 번호(정렬 · 검색 · 도감)
+    form: f ? f.key : null,
     isEgg: S[i].key === "egg",
     // 마스터는 보상으로 이로치가 되고, 부화 때 이로치로 태어난 개체는 처음부터 이로치다.
     // 빛가림돌을 지녔으면(opts.plain) 마스터가 돼도 원래 색 — 태어난 이로치는 그대로
@@ -301,12 +305,15 @@ function describeSingle(L, total, i, opts) {
   const label = master ? STAGES[4].label : egg ? STAGES[0].label : kind;
   const from = STAGES[1].at;
   const to = STAGES[4].at;
+  const f = egg ? null : formOf(L.ids[i], opts); // 🔄 알은 원래 모습으로
   return {
     line: L.line,
-    name: L.names[i],
+    name: f ? f.name : L.names[i],
     stageIndex: master ? 4 : egg ? 0 : 1, // 알 → 1 로 오를 때 "깨어났다" 알림이 뜬다
     stage: { ...STAGES[i], key: master ? "master" : egg ? "egg" : "final", label },
-    dexId: L.ids[i],
+    dexId: f ? f.id : L.ids[i],
+    dex: L.ids[i],
+    form: f ? f.key : null,
     isEgg: i === 0,
     isShiny: (master && !opts.plain) || Boolean(opts.shiny),
     single: true,
@@ -411,6 +418,11 @@ async function spriteWithFallback(mon, cacheDir, kind) {
  * describe 에 넘길 모습 옵션 — 태어난 이로치인가, 빛가림돌을 지녀 마스터가 돼도 빛나지 않나.
  * 박스의 아이는 hold 로, 코드로 받은 아이는 plain 으로 온다.
  */
-const look = (m) => ({ shiny: Boolean(m && m.shiny), plain: Boolean(m && (m.plain || m.shade || m.hold === "shade")) }); // 🌑 빛가림돌(m.shade · 옛 세이브는 hold)
+const look = (m) => ({ shiny: Boolean(m && m.shiny), plain: Boolean(m && (m.plain || m.shade || m.hold === "shade")), form: (m && m.form) || null }); // 🌑 빛가림돌(m.shade · 옛 세이브는 hold) · 🔄 폼
+
+/** 🔄 describe 의 opts.form 이 이 모습(dex)의 폼이면 그 폼 */
+function formOf(dex, opts) {
+  return opts && opts.form ? forms.find(dex, opts.form) : null;
+}
 
 module.exports = { look, STAGES, TWO_STAGE_MASTER, stagesOf, isTwoStage, LINES, NATURES, RARITY, SHINY_BASE, rarityOf, rollChance, roll, rollAtLeast, rollWild, rollLegend, isSingle, shopPrice, rollShiny, rollNature, stageFor, isMaster, stoneCap, progress, describe, evolutionTree, spritePath, spriteWithFallback };

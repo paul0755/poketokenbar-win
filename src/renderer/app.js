@@ -744,7 +744,7 @@ function profileHtml(p, m = {}, bag = [], stones = 0, shades = 0) {
           <span class="p">${m.power ? "위력 " + m.power : m.damageClass === "status" ? "변화" : "—"}</span>
         </div>`;
   // 💿 쓰는 기술 — 결투 · 펫이 쓰는 것(p.active). 패시브스킬은 아래에 따로, 늘 쓴다
-  const SRC = { level: "레벨", tm: "기술머신" };
+  const SRC = { level: "레벨", tm: "기술머신", form: "폼 기술" }; // 🔄 로토무 폼 — 늘 쓴다
   const srcTag = (m) =>
     (m.fresh ? '<span class="src new" title="기술을 고른 뒤에 새로 배웠다">NEW</span>' : "") +
     (SRC[m.src] ? `<span class="src">${m.src === "level" && m.level ? "Lv." + m.level : SRC[m.src]}</span>` : "");
@@ -854,9 +854,33 @@ function profileHtml(p, m = {}, bag = [], stones = 0, shades = 0) {
       ${taste}
       ${feed}
       ${boost}
+      ${formHtml(m)}
       <h5>지닌 물건</h5>
       ${hold}
     </div>`;
+}
+
+/** 🔄 폼 체인지 칸 — 📖 로토무 카탈로그 · 🪞 비추는거울 · 🧬 유전자쐐기(main 의 formBox) */
+function formHtml(m) {
+  const f = m.form;
+  if (!f) return "";
+  const head = `<h5>🔄 폼 — ${f.tool.icon} ${f.tool.name}</h5>`;
+  if (!f.have) return head + `<div class="meta">상점에서 <b>${f.tool.icon} ${f.tool.name}</b>${eul(f.tool.name).slice(f.tool.name.length)} 사면 모습을 바꿀 수 있습니다. 한 번 사면 계속 씁니다.</div>`;
+  if (f.opts) {
+    return head + `<div class="meta">지금 <b>${escH(f.name)}</b>. 바꾸면 타입 · 능력치 · 특성이 그 모습으로 바뀌고, 결투 · 펫 · 길드에서도 그 모습입니다.${
+      f.opts.some((o) => o.move) ? " 로토무 폼은 전용 기술 하나를 늘 씁니다." : ""}</div>
+      <div class="feed fmopt">${f.opts.map((o) =>
+        `<button data-formset="${m.id}" data-key="${o.key}" class="${o.on ? "on" : ""}"${o.on ? " disabled" : ""}>${o.short || o.name}${o.move ? `<small>${o.move}</small>` : ""}</button>`).join("")}</div>`;
+  }
+  if (f.fused) {
+    return head + `<div class="meta">🧬 <b>${escH(f.fused.name)}</b>와(과) 합체해 <b>${f.fused.form || escH(f.name)}</b>입니다. 분리하면 그 아이가 그대로 박스로 돌아옵니다.</div>
+      <div class="feed"><button data-formsplit="${m.id}">🧬 분리하기</button></div>`;
+  }
+  if (!(f.partners || []).length) {
+    return head + '<div class="meta">박스에 제크로무가 있으면 블랙큐레무, 레시라무가 있으면 화이트큐레무로 합체할 수 있습니다(키우는 중 · 결투 중인 아이는 빼고).</div>';
+  }
+  return head + `<div class="meta">합체한 아이는 박스에서 빠져 큐레무 안에 들어갑니다. 분리하면 그대로 돌아옵니다.</div>
+    <div class="feed">${f.partners.map((x) => `<button data-formfuse="${m.id}" data-partner="${x.id}">🧬 ${escH(x.name)}와(과) 합체 → ${x.form}</button>`).join("")}</div>`;
 }
 
 $("boxList").addEventListener("click", async (e) => {
@@ -1017,6 +1041,21 @@ $("boxList").addEventListener("click", async (e) => {
     cp.disabled = true;
     const r = await window.ptb.abCapsule(cp.dataset.cap);
     toast(r.ok ? r.message : r.reason, r.ok ? "" : "bad");
+    return;
+  }
+
+  // 🔄 폼 바꾸기 · 🧬 합체 · 분리
+  const fmb = e.target.closest("button[data-formset], button[data-formfuse], button[data-formsplit]");
+  if (fmb) {
+    fmb.disabled = true;
+    const d = fmb.dataset;
+    const r = d.formset != null
+      ? await window.ptb.formSet(d.formset, d.key || "")
+      : d.formfuse != null
+        ? await window.ptb.formFuse(d.formfuse, d.partner)
+        : await window.ptb.formSplit(d.formsplit);
+    toast(r && r.ok ? r.message : (r && r.reason) || "바꾸지 못했습니다", r && r.ok ? "" : "bad");
+    if (!r || !r.ok) fmb.disabled = false;
     return;
   }
 
@@ -1307,7 +1346,7 @@ window.ptb.onShop((s) => {
           <button data-id="${it.id}"${dis}>${it.owned ? (it.weekly ? "이번 주 ✓" : "보유") : "구매"}</button>
         </div>`;
     })
-    .join("") + megaShop(s);
+    .join("") + megaShop(s) + toolShop(s);
 });
 
 /** 🏆 전설의 알 — 모은 전설 수. 다 모으면 그때부터는 적게 가진 전설부터 나온다 */
@@ -1334,6 +1373,21 @@ function megaShop(s) {
         <div class="pr">가격 ${cur().icon}${it.cost} · 가진 수 ${it.have}${it.held ? ` · 지닌 아이 ${it.held}` : ""}</div>
       </div>
       <button data-id="${it.id}"${it.afford ? "" : " disabled"}>구매</button>
+    </div>`).join("");
+}
+
+/** 🔄 폼 도구 — 박스에 쓸 아이가 있을 때만 main 이 보낸다 */
+function toolShop(s) {
+  if (!(s.tools || []).length) return "";
+  return `<div class="item-hd">🔄 폼 도구 <span>한 번 사면 계속 씁니다 — 박스 › 상세의 🔄 폼에서</span></div>` +
+    s.tools.map((it) => `<div class="item">
+      <div class="ic">${it.icon}</div>
+      <div class="body">
+        <div class="nm">${it.name}</div>
+        <div class="de">${it.desc}</div>
+        <div class="pr">가격 ${cur().icon}${it.cost}</div>
+      </div>
+      <button data-id="${it.id}"${it.owned || !it.afford ? " disabled" : ""}>${it.owned ? "보유" : "구매"}</button>
     </div>`).join("");
 }
 

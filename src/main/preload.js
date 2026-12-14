@@ -137,6 +137,10 @@ contextBridge.exposeInMainWorld("ptb", {
   onShop: (cb) => ipcRenderer.on("shop", (_e, data) => cb(data)),
   // 구매는 결과를 받아야 한다 (성공/실패·이로치 여부)
   buy: (id) => ipcRenderer.invoke("buy", id),
+  // 🔄 폼 체인지
+  formSet: (id, key) => ipcRenderer.invoke("form-set", id, key),
+  formFuse: (id, partnerId) => ipcRenderer.invoke("form-fuse", id, partnerId),
+  formSplit: (id) => ipcRenderer.invoke("form-split", id),
 
   // 설정
   openSettings: () => ipcRenderer.send("open-settings"),

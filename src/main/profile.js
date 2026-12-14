@@ -22,6 +22,15 @@ const MOVES = require("./moves.json");
 const ABILITIES = require("./abilities.json");
 const BATTLE_AB = require("./ability").BATTLE;
 const TYPES = require("./types.json");
+const forms = require("./forms"); // 🔄 폼 체인지
+
+/** 지금 모습의 번호 — 🔄 폼이면 폼 번호(species.json 에 폼 데이터가 있다). 알이면 null */
+function curDex(mon, grown) {
+  const line = poke.LINES[mon.line];
+  if (!line) return null;
+  const dex = line.ids[poke.stageFor(grown)];
+  return dex ? forms.dexFor(mon, dex) : dex;
+}
 
 /**
  * 마스터(15억)를 100레벨로 본다.
@@ -199,10 +208,7 @@ function movesOf(dexId, level) {
  * 지금 모습 기준이다 — 진화하면 배울 수 있는 기술머신이 늘어나는 종이 있다.
  */
 function tmCandidates(mon, grown) {
-  const line = poke.LINES[mon.line];
-  if (!line) return [];
-  const dexId = line.ids[poke.stageFor(grown)];
-  const s = SPECIES[dexId];
+  const s = SPECIES[curDex(mon, grown)];
   if (!s || !s.tm) return [];
   // 💿 떠올릴 수 있는 기술(지금까지 배운 레벨업 기술 전부)도 뺀다 — 기술 관리에서 고르면 되니 기술머신이 아깝다
   const known = new Set([
@@ -237,7 +243,8 @@ function levelPool(mon, grown) {
   if (!line) return lv;
   const stage = poke.stageFor(grown);
   const level = lvOf(mon, grown);
-  for (const dexId of new Set(line.ids.slice(1, stage + 1))) {
+  // 🔄 폼이면 지금 폼의 기술(블랙큐레무 — 크로스썬더 · 프리즈볼트)도
+  for (const dexId of new Set([...line.ids.slice(1, stage + 1), curDex(mon, grown)])) {
     for (const [id, at] of (SPECIES[dexId] || {}).moves || []) {
       if (at <= level && MOVES[id] && !(lv.has(id) && lv.get(id) <= at)) lv.set(id, at);
     }
@@ -280,18 +287,27 @@ function cleanMoveSet(mon, grown) {
  * 고르지 않았으면 예전 그대로(자동): 최근에 배운 레벨업 넷 + 패시브스킬 + 기술머신 전부
  */
 function activeMoveIds(mon, grown) {
+  const fm = formMoveOf(mon, grown); // 🔄 로토무 폼의 전용 기술 — 패시브스킬처럼 늘 쓴다
   const set = cleanMoveSet(mon, grown);
-  if (set) return [...new Set([...set, ...(mon.eggMoves || [])])].filter((id) => MOVES[id]);
-  const line = poke.LINES[mon.line];
-  const s = line ? SPECIES[line.ids[poke.stageFor(grown)]] : null;
+  if (set) return [...new Set([...set, ...(mon.eggMoves || []), ...fm])].filter((id) => MOVES[id]);
+  const s = SPECIES[curDex(mon, grown)];
   const level = lvOf(mon, grown);
   const forgot = new Set(mon.moveForgot || []);
   const ids = [
     ...((s && s.moves) || []).filter(([id, lv]) => lv <= level && !forgot.has(id)).slice(-4).map(([id]) => id),
     ...(mon.eggMoves || []),
     ...(mon.tmMoves || []),
+    ...fm,
   ];
   return [...new Set(ids)].filter((id) => MOVES[id]);
+}
+
+/** 🔄 로토무 폼의 전용 기술(오버히트 · 하이드로펌프 …) — [id] 또는 [] */
+function formMoveOf(mon, grown) {
+  const line = poke.LINES[mon.line];
+  const dex = line && line.ids[poke.stageFor(grown)];
+  const id = dex ? forms.moveOf(mon, dex) : null;
+  return id && MOVES[id] ? [id] : [];
 }
 
 /*
@@ -344,8 +360,7 @@ function tmScore(id, ctx) {
 function tmPick(mon, grown, rng = Math.random) {
   const pool = tmCandidates(mon, grown);
   if (!pool.length) return null;
-  const line = poke.LINES[mon.line];
-  const s = SPECIES[line.ids[poke.stageFor(grown)]] || {};
+  const s = SPECIES[curDex(mon, grown)] || {};
   const base = s.base || [];
   const have = new Set(activeMoveIds(mon, grown).map((id) => MOVES[id]).filter((m) => m && m.c !== "status" && m.p).map((m) => m.t));
   const ctx = { atk: base[1] || 0, spa: base[3] || 0, types: s.types || [], have };
@@ -374,8 +389,7 @@ function build(mon, grown) {
   const line = poke.LINES[mon.line];
   if (!line) return null;
   const level = lvOf(mon, grown);
-  const stage = poke.stageFor(grown);
-  const dexId = line.ids[stage];
+  const dexId = curDex(mon, grown); // 🔄 폼이면 폼 번호
   const s = SPECIES[dexId];
   if (!s) return null;
 
@@ -407,6 +421,7 @@ function build(mon, grown) {
     ivMax: 186,
     moves: movesOf(dexId, level),
     eggMoves: (mon.eggMoves || []).map((id) => moveInfo(id, null, "egg")),
+    formMoves: formMoveOf(mon, grown).map((id) => moveInfo(id, null, "form")), // 🔄 로토무 폼 — 늘 쓴다
     tmMoves: (mon.tmMoves || []).map((id) => moveInfo(id, null, "tm")),
     tmLeft: tmCandidates(mon, grown).length,
     // 💿 기술 관리 — pool: 고를 수 있는 기술(on: 지금 쓰는 것), moveSet: 고른 기술(null 이면 자동), active: 결투 · 펫이 쓰는 기술
@@ -417,6 +432,7 @@ function build(mon, grown) {
       const fresh = new Set(newMoves(mon, grown)); // 고른 뒤에 새로 배운 기술(NEW)
       const src = new Map(pool.map((x) => [x.id, x]));
       for (const id of mon.eggMoves || []) if (!src.has(id)) src.set(id, { id, lv: null, src: "egg" });
+      for (const id of formMoveOf(mon, grown)) if (!src.has(id)) src.set(id, { id, lv: null, src: "form" });
       return {
         pool: pool.map((x) => ({ ...moveInfo(x.id, x.lv, x.src), on: on.has(x.id), fresh: fresh.has(x.id) })),
         moveNew: pool.filter((x) => fresh.has(x.id) && !on.has(x.id)).length, // 새로 배웠는데 넷이 차서 못 쓰는 기술
@@ -431,4 +447,4 @@ function build(mon, grown) {
   };
 }
 
-module.exports = { levelOf, rollIVs, rollGender, rollAbility, abilitySlots, rollEggMoves, statsOf, movesOf, tmCandidates, build, PER_LEVEL, MOVE_SET_MAX, movePool, levelPool, cleanForgot, newMoves, cleanMoveSet, activeMoveIds, tmPick };
+module.exports = { curDex, formMoveOf, levelOf, rollIVs, rollGender, rollAbility, abilitySlots, rollEggMoves, statsOf, movesOf, tmCandidates, build, PER_LEVEL, MOVE_SET_MAX, movePool, levelPool, cleanForgot, newMoves, cleanMoveSet, activeMoveIds, tmPick };

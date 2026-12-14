@@ -27,6 +27,7 @@ const poke = require("./world").pack; // 🌏 지금 세계의 종 데이터(포
 const SPECIES = require("./species.json");
 const mega = require("./mega");
 const profile = require("./profile");
+const forms = require("./forms"); // 🔄 폼 체인지
 
 const PREFIX = "PTB1";
 const GENDERS = ["무성", "수컷", "암컷"];
@@ -40,7 +41,7 @@ function dataVersion() {
   if (dv) return dv;
   const h = crypto.createHash("sha1");
   // profile·friend 도 넣는다 — 레벨·기술을 정하는 방식이 바뀌면 같은 코드로 다른 결투가 나온다. ✨ ability.js 는 특성 규칙
-  for (const f of ["species.json", "moves.json", "types.json", "battle.js", "ability.js", "profile.js", "friend.js", "mega.js", "mega.json"]) h.update(fs.readFileSync(path.join(__dirname, f)));
+  for (const f of ["species.json", "moves.json", "types.json", "battle.js", "ability.js", "profile.js", "friend.js", "mega.js", "mega.json", "forms.js"]) h.update(fs.readFileSync(path.join(__dirname, f)));
   return (dv = h.digest("hex").slice(0, 8));
 }
 
@@ -81,6 +82,7 @@ function encode(mon, grown, trainer) {
         megaOf(mon), // 💎 지닌 메가스톤(mega-charizard-x). 없으면 0 — 친선 결투는 에너지 없이 메가진화한다
         moveSetOf(mon, grown), // 💿 기술 관리에서 고른 기술(넷까지). 없으면 0 — 자동(레벨업 넷 + 기술머신 전부)
         forgotOf(mon, grown), // 🗑 잊은 레벨업 기술. 없으면 0 — 자동일 때 그 기술을 빼고 넷을 센다
+        formKeyOf(mon), // 🔄 폼(heat · therian · black …). 없으면 0
       ],
     ]),
   ).toString("base64url");
@@ -170,10 +172,15 @@ function decode(code) {
   if (data !== dataVersion()) {
     return { error: "앱 버전이 달라 같은 결투가 나오지 않습니다. 둘 다 최신 버전으로 맞춰 주세요.", versionMismatch: true };
   }
-  const [line, nature, shiny, ivs, g, ability, eggMoves, tmMoves, grown, lv, plain, stone, moveSet, forgot] = d;
+  const [line, nature, shiny, ivs, g, ability, eggMoves, tmMoves, grown, lv, plain, stone, moveSet, forgot, form] = d;
   const mon = { line, nature, shiny: Boolean(shiny), ivs, gender: GENDERS[g], ability, eggMoves, tmMoves };
   if (lv) mon.lvGrown = lv;
   if (plain === 1) mon.plain = true;
+  if (form) {
+    // 🔄 그 라인의 폼만 — 기술 검사(validate)가 폼의 기술로 보도록 먼저 붙인다
+    if (typeof form !== "string" || !poke.LINES[line] || !forms.lineFits(poke.LINES[line].ids, form)) return { error: "말이 안 되는 값이 들어 있습니다 — 폼" };
+    mon.form = form;
+  }
   if (moveSet) mon.moveSet = moveSet; // 💿 고른 기술(validate 가 거른다)
   if (forgot) mon.moveForgot = forgot; // 🗑 잊은 레벨업 기술
   const why = validate(mon, grown);
@@ -192,6 +199,8 @@ const forgotOf = (mon, grown) => { const f = profile.cleanForgot(mon, grown); re
 
 /** 💎 친선 코드에 싣는 메가스톤 — 그 라인에 맞는 돌만. 메가진화를 꺼 두었으면(megaOff) 싣지 않는다 */
 const megaOf = (mon) => (!mon.megaOff && mega.isStone(mon.hold) && poke.LINES[mon.line] && mega.lineFits(poke.LINES[mon.line].ids, mon.hold) ? mon.hold : 0);
+/** 🔄 친선 코드에 싣는 폼 — 그 라인에 맞는 것만. 없으면 0 */
+const formKeyOf = (mon) => (mon.form && poke.LINES[mon.line] && forms.lineFits(poke.LINES[mon.line].ids, mon.form) ? mon.form : 0);
 /** 🌑 빛가림돌을 지녔나 — 물건 칸과 따로(m.shade). 옛 세이브 · 옛 코드는 물건 칸(hold)에 */
 const shadeOf = (mon) => Boolean(mon.shade || mon.hold === "shade");
 /** 빛가림돌을 지녀 마스터가 돼도 빛나지 않는 아이인가 */

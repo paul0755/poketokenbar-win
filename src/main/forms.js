@@ -1,0 +1,71 @@
+"use strict";
+/**
+ * 🔄 폼 체인지 — 모습이 여럿인 포켓몬(5세대까지). 메가진화처럼 결투 중에만 바뀌는 게 아니라,
+ * 원작처럼 도구로 바꾸면 그 모습으로 계속 지낸다(박스 · 펫 · 결투 · 길드 모두).
+ *
+ *   📖 로토무 카탈로그 — 로토무 ↔ 히트 · 워시 · 프로스트 · 스핀 · 커트 로토무. 폼마다 전용 기술 하나를 늘 쓴다
+ *      (오버히트 · 하이드로펌프 · 눈보라 · 에어슬래시 · 리프스톰 — 원작도 폼을 바꾸면 그 기술을 배운다)
+ *   🪞 비추는거울     — 토네로스 · 볼트로스 · 랜드로스 화신폼 ↔ 영물폼
+ *   🧬 유전자쐐기     — 큐레무 + 제크로무 → 블랙큐레무, 큐레무 + 레시라무 → 화이트큐레무.
+ *      합체한 짝은 박스에서 빠져 큐레무 안에 들어간다(mon.fused). 분리하면 그대로 돌아온다
+ *
+ * ── 데이터 ──
+ * 폼은 species.json 에 폼 번호(PokéAPI 의 10008 …)로 들어 있다(scripts/build-forms.mjs) — 타입 · 종족값 · 특성 · 레벨업 기술.
+ * 기술머신 · 알기술은 원래 종 것 그대로다. 그림도 폼 번호로 받는다.
+ * 그래서 "지금 모습의 번호"만 폼 번호로 바꾸면(dexFor) 이름 · 그림 · 능력치 · 특성 · 기술이 다 따라온다.
+ *
+ * mon.form 은 폼 열쇠(heat · therian · black …). 원래 모습이면 없다. 알일 때는 원래 모습으로 그린다.
+ * 디지털 월드에는 없다.
+ */
+
+const FORMS = [
+  { dex: 479, key: "heat", id: 10008, name: "히트로토무", short: "히트", tool: "rotom-catalog", move: 315 },
+  { dex: 479, key: "wash", id: 10009, name: "워시로토무", short: "워시", tool: "rotom-catalog", move: 56 },
+  { dex: 479, key: "frost", id: 10010, name: "프로스트로토무", short: "프로스트", tool: "rotom-catalog", move: 59 },
+  { dex: 479, key: "fan", id: 10011, name: "스핀로토무", short: "스핀", tool: "rotom-catalog", move: 403 },
+  { dex: 479, key: "mow", id: 10012, name: "커트로토무", short: "커트", tool: "rotom-catalog", move: 437 },
+  { dex: 641, key: "therian", id: 10019, name: "토네로스(영물폼)", short: "영물폼", tool: "reveal-glass" },
+  { dex: 642, key: "therian", id: 10020, name: "볼트로스(영물폼)", short: "영물폼", tool: "reveal-glass" },
+  { dex: 645, key: "therian", id: 10021, name: "랜드로스(영물폼)", short: "영물폼", tool: "reveal-glass" },
+  { dex: 646, key: "black", id: 10022, name: "블랙큐레무", short: "블랙", tool: "dna-splicers", partner: 644 },
+  { dex: 646, key: "white", id: 10023, name: "화이트큐레무", short: "화이트", tool: "dna-splicers", partner: 643 },
+];
+
+/** 원래 모습의 이름(폼 고르기 단추) — 원작 표기 */
+const BASE_NAME = { 479: "로토무", 641: "화신폼", 642: "화신폼", 645: "화신폼", 646: "큐레무" };
+
+/** 도구 — 한 번 사면 계속 쓴다(save.items[id] = 1). 상점에는 그 도구를 쓸 아이가 박스에 있을 때만 나온다 */
+const TOOLS = {
+  "rotom-catalog": { id: "rotom-catalog", name: "로토무 카탈로그", icon: "📖", dex: [479], desc: "로토무를 히트 · 워시 · 프로스트 · 스핀 · 커트 로토무로" },
+  "reveal-glass": { id: "reveal-glass", name: "비추는거울", icon: "🪞", dex: [641, 642, 645], desc: "토네로스 · 볼트로스 · 랜드로스를 화신폼 ↔ 영물폼으로" },
+  "dna-splicers": { id: "dna-splicers", name: "유전자쐐기", icon: "🧬", dex: [646], desc: "큐레무를 제크로무와 합체해 블랙큐레무, 레시라무와 합체해 화이트큐레무로" },
+};
+const TOOL_PRICE = 10; // 🍬 — 메가스톤과 같다. 한 번만 산다
+
+const BY_ID = new Map(FORMS.map((f) => [f.id, f]));
+const byDex = (dex) => FORMS.filter((f) => f.dex === Number(dex));
+/** 이 모습(dexId)의 이 폼 — 없으면 null */
+const find = (dex, key) => FORMS.find((f) => f.dex === Number(dex) && f.key === key) || null;
+/** 폼 번호 → 폼(그림 · 결투에서 원래 도감 번호가 필요할 때) */
+const byId = (id) => BY_ID.get(Number(id)) || null;
+/** 폼이 있는 종인가 */
+const hasForms = (dex) => FORMS.some((f) => f.dex === Number(dex));
+/** 그 종을 바꾸는 도구 */
+const toolFor = (dex) => Object.values(TOOLS).find((t) => t.dex.includes(Number(dex))) || null;
+
+/** 지금 모습(원래 도감 번호 dex)에서 mon.form 이 뜻하는 폼 — 맞지 않으면(진화 전 · 다른 종) null */
+const formOf = (mon, dex) => (mon && mon.form ? find(dex, mon.form) : null);
+/** 지금 모습의 번호 — 폼이면 폼 번호, 아니면 그대로. 이름 · 그림 · 능력치 · 특성 · 기술이 다 이 번호를 본다 */
+const dexFor = (mon, dex) => {
+  const f = formOf(mon, dex);
+  return f ? f.id : dex;
+};
+/** 폼 열쇠가 그 라인(ids)에 맞나 — 친선 · 교환 코드를 받을 때 */
+const lineFits = (ids, key) => (ids || []).some((d) => d && find(d, key));
+/** 로토무 폼의 전용 기술(늘 쓴다) — 없으면 null */
+const moveOf = (mon, dex) => {
+  const f = formOf(mon, dex);
+  return f && f.move ? f.move : null;
+};
+
+module.exports = { FORMS, TOOLS, TOOL_PRICE, BASE_NAME, byDex, find, byId, hasForms, toolFor, formOf, dexFor, lineFits, moveOf };

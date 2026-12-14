@@ -34,6 +34,7 @@ const AB = require("./ability");
 const K = AB.K;
 const friend = require("./friend");
 const mega = require("./mega");
+const forms = require("./forms"); // 🔄 폼 체인지
 const poke = require("./pokemon");
 
 const TYPES = require("./types.json");
@@ -124,10 +125,12 @@ function parseTeam(code) {
   }
   const [ver, , , , d] = arr || [];
   if (ver !== 1 || !Array.isArray(d)) return null;
-  const [line, nature, shiny, ivs, g, ability, eggMoves, tmMoves, grown, lv, plain, stone, moveSet, forgot] = d;
+  const [line, nature, shiny, ivs, g, ability, eggMoves, tmMoves, grown, lv, plain, stone, moveSet, forgot, form] = d;
   const mon = { line, nature, shiny: Boolean(shiny), ivs, gender: GENDERS[g], ability, eggMoves, tmMoves };
   if (lv) mon.lvGrown = lv;
   if (plain === 1) mon.plain = true;
+  // 🔄 폼(0.30.0~ 의 코드) — 그 라인에 맞지 않으면 원래 모습으로 싸운다
+  if (typeof form === "string" && poke.LINES[line] && forms.lineFits(poke.LINES[line].ids, form)) mon.form = form;
   if (Array.isArray(moveSet) && moveSet.length) mon.moveSet = moveSet; // 💿 고른 기술
   if (Array.isArray(forgot) && forgot.length) mon.moveForgot = forgot; // 🗑 잊은 레벨업 기술
   // 고른 기술 · 잊은 기술만 틀렸으면 그것만 버리고 자동으로
