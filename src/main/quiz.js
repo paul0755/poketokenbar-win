@@ -1,21 +1,23 @@
 "use strict";
 /**
- * 🧠 오늘의 개발 퀴즈 — 하루 한 문제, 기회 한 번. 날짜(내 PC 날짜)로 문제를 고르므로 같은 날이면 모두 같은 문제다.
+ * 🧠 오늘의 개발 퀴즈 — 스톱 앤 고. 하루 세 문제를 쉬움 → 보통 → 어려움 차례로.
+ * 맞힐 때마다 판돈(POT)이 커지고, 🛑 스톱하면 그때까지 쌓은 것을 받고, ▶ 고하면 다음 문제로.
+ * 틀리면 그날 쌓은 것을 모두 잃는다. 세 문제를 다 맞히면 가장 큰 판돈.
  *
- * 요일마다 난이도: 월 · 화 · 수 쉬움, 목 · 금 보통, 토 · 일 어려움. 난이도마다 문제 순서를 한 번 섞어 두고
- * 그 순서대로 하루에 하나씩 넘긴다 — 한 바퀴(약 반년)를 다 돌기 전에는 같은 문제가 다시 나오지 않는다.
+ * 문제는 날짜(내 PC 날짜)로 고르므로 같은 날이면 모두 같은 문제다. 난이도마다 문제 순서를 한 번 섞어 두고
+ * 하루에 하나씩 넘긴다 — 한 바퀴(가장 짧은 난이도 기준 약 두 달)를 돌기 전에는 같은 문제가 다시 나오지 않는다.
  * 보기 순서도 날짜로 섞는다(quiz.json 은 c[0] 이 정답).
  *
- * save.quiz = { day, pick, ok, got(그날 받은 보상 글), right(맞힌 수), streak(연속 정답), best, last(마지막으로 맞힌 날), log[{ d, pick, ok }] }
+ * save.quiz = {
+ *   day, picks[](그날 고른 보기들), stage(맞힌 문제 수), done, result("stop" | "clear" | "fail"), got(그날 받은 보상 글), paid(서버에서 코인을 받았나),
+ *   right(맞힌 문제 수 누적), streak(첫 문제를 맞힌 연속 일수), best, last(첫 문제를 맞힌 마지막 날), log[{ d, picks, result }]
+ * }
  */
 const BANK = require("./quiz.json");
 
 const TIERS = ["easy", "mid", "hard"];
 const TIER_NAME = { easy: "쉬움", mid: "보통", hard: "어려움" };
-/** 요일(월=0) → [난이도, 그 주 안에서 몇 번째] */
-const WEEK = [["easy", 0], ["easy", 1], ["easy", 2], ["mid", 0], ["mid", 1], ["hard", 0], ["hard", 1]];
-const PER_WEEK = { easy: 3, mid: 2, hard: 2 };
-const EPOCH = Date.UTC(2024, 0, 1); // 월요일
+const EPOCH = Date.UTC(2024, 0, 1);
 const LOG_DAYS = 7; // 지난 문제 다시 보기
 
 const dayNum = (key) => {
@@ -47,75 +49,127 @@ function perm(n, seed) {
 }
 const ORDER = Object.fromEntries(TIERS.map((t, k) => [t, perm(BANK[t].length, 0x5eed + k * 7919)]));
 
-/** 그날 문제 — 보기는 섞은 순서, answer 는 섞은 뒤 정답 칸 */
-function questionFor(key) {
+/** 그날 k번째(0 쉬움 · 1 보통 · 2 어려움) 문제 — 보기는 섞은 순서, answer 는 섞은 뒤 정답 칸 */
+function questionFor(key, k) {
   const n = dayNum(key);
-  const [tier, slot] = WEEK[mod(n, 7)];
+  const tier = TIERS[k];
   const list = BANK[tier];
-  const id = ORDER[tier][mod(Math.floor(n / 7) * PER_WEEK[tier] + slot, list.length)];
+  const id = ORDER[tier][mod(n, list.length)];
   const item = list[id];
-  const p = perm(item.c.length, 0xc0ffee ^ (n * 2654435761));
-  return { day: key, tier, tierName: TIER_NAME[tier], id, cat: item.cat, q: item.q, choices: p.map((i) => item.c[i]), answer: p.indexOf(0), e: item.e };
+  const p = perm(item.c.length, 0xc0ffee ^ (n * 2654435761) ^ (k * 40503));
+  return { day: key, k, tier, tierName: TIER_NAME[tier], id, cat: item.cat, q: item.q, choices: p.map((i) => item.c[i]), answer: p.indexOf(0), e: item.e };
 }
+const dayQuestions = (key) => TIERS.map((_, k) => questionFor(key, k));
 
-const state = (save) => {
+/** 그날 기록 — 날이 바뀌었으면 새로. 옛 꼴(한 문제짜리)은 그날 것만 버린다 */
+function state(save, key) {
   if (!save.quiz || typeof save.quiz !== "object") save.quiz = {};
   const s = save.quiz;
   if (!Array.isArray(s.log)) s.log = [];
+  if (s.day !== key || !Array.isArray(s.picks)) Object.assign(s, { day: key, picks: [], stage: 0, done: false, result: null, got: [], paid: false });
   return s;
-};
+}
 
-/** 지금 이어지고 있는 연속 정답 — 어제도 오늘도 못 맞혔으면 끊긴 것 */
+/** 지금 이어지고 있는 연속 기록(첫 문제를 맞힌 날) — 어제도 오늘도 못 맞혔으면 끊긴 것 */
 function liveStreak(save, key) {
   const s = save.quiz || {};
   if (!s.last || !s.streak) return 0;
-  const gap = dayNum(key) - dayNum(s.last);
-  return gap <= 1 ? s.streak : 0;
+  return dayNum(key) - dayNum(s.last) <= 1 ? s.streak : 0;
 }
 
-/** 화면용 — 아직 안 풀었으면 정답 · 해설은 보내지 않는다 */
-function view(save, key) {
-  const s = save.quiz || {};
-  const q = questionFor(key);
-  const done = s.day === key;
+/** 판돈 — 몇 문제째까지 맞혔을 때 받는 사탕(누적이 아니라 그 자리의 총액) */
+const potAt = (pots, stage) => (stage > 0 ? pots[stage - 1] : 0);
+
+/**
+ * 지난 날 스톱도 고도 안 하고 남겨 둔 판 — 받은 것으로 친다(앱을 끄고 자정이 지났을 때).
+ * 돌려주는 것: 받을 판돈이 있으면 { day, stage } 아니면 null
+ */
+function settle(save, key) {
+  const s = save.quiz;
+  if (!s || !Array.isArray(s.picks) || !s.day || s.day === key || s.done || !(s.stage > 0)) return null;
+  s.done = true;
+  s.result = "stop";
+  logDay(s);
+  return { day: s.day, stage: s.stage };
+}
+
+function logDay(s) {
+  s.log = [...s.log.filter((x) => x.d !== s.day), { d: s.day, picks: s.picks.slice(), result: s.result }].slice(-LOG_DAYS - 1);
+}
+
+/** 화면용 — 아직 안 푼 문제의 정답 · 해설은 보내지 않는다. 다음 문제는 분야 · 난이도만 */
+function view(save, key, pots) {
+  const s = save.quiz && save.quiz.day === key && Array.isArray(save.quiz.picks) ? save.quiz : { picks: [], stage: 0, done: false, result: null, got: [] };
+  const qs = dayQuestions(key);
+  const steps = qs.map((q, k) => {
+    const base = { tier: q.tier, tierName: q.tierName, cat: q.cat, pot: pots[k] };
+    if (k < s.picks.length) return { ...base, q: q.q, choices: q.choices, pick: s.picks[k], answer: q.answer, ok: s.picks[k] === q.answer, e: q.e };
+    if (k === s.picks.length && !s.done) return { ...base, q: q.q, choices: q.choices, now: true };
+    return base;
+  });
   const out = {
-    day: key, tier: q.tier, tierName: q.tierName, cat: q.cat, q: q.q, choices: q.choices, done,
-    right: s.right || 0, streak: liveStreak(save, key), best: s.best || 0,
+    day: key, steps, stage: s.stage, done: Boolean(s.done), result: s.result, pot: potAt(pots, s.stage), got: s.got || [],
+    right: (save.quiz || {}).right || 0, streak: liveStreak(save, key), best: (save.quiz || {}).best || 0,
   };
-  if (done) Object.assign(out, { pick: s.pick, ok: Boolean(s.ok), answer: q.answer, e: q.e, got: Array.isArray(s.got) ? s.got : [] });
   // 지난 7일 — 날이 지났으니 정답을 보여 준다. 내가 고른 것이 있으면 같이
   const n = dayNum(key);
-  const mine = new Map((s.log || []).map((x) => [x.d, x]));
+  const mine = new Map(((save.quiz || {}).log || []).map((x) => [x.d, x]));
   out.past = [];
-  for (let k = 1; k <= LOG_DAYS; k++) {
-    const d = keyOf(n - k);
-    const p = questionFor(d);
-    const m = mine.get(d);
-    out.past.push({ day: d, tierName: p.tierName, cat: p.cat, q: p.q, a: p.choices[p.answer], e: p.e, mine: m ? p.choices[m.pick] : null, ok: m ? Boolean(m.ok) : null });
+  for (let d = 1; d <= LOG_DAYS; d++) {
+    const day = keyOf(n - d);
+    const m = mine.get(day);
+    const picks = m && Array.isArray(m.picks) ? m.picks : [];
+    out.past.push({
+      day, result: m ? m.result || null : null,
+      qs: dayQuestions(day).map((p, k) => ({ tierName: p.tierName, cat: p.cat, q: p.q, a: p.choices[p.answer], e: p.e, mine: k < picks.length ? p.choices[picks[k]] : null, ok: k < picks.length ? picks[k] === p.answer : null })),
+    });
   }
   return out;
 }
 
-/** 답하기 — 하루 한 번. 돌려주는 것: { ok, answer, e, streak, right, best } 또는 { already } */
+/**
+ * 지금 문제에 답하기. 돌려주는 것:
+ *   { ok, k, tier, first(첫 문제를 맞혀 연속 기록이 올랐나), streak, stage, done, result, lost(틀려서 잃은 판돈 자리) }
+ *   또는 { already } · { bad }
+ */
 function answer(save, key, pick) {
-  const s = state(save);
-  if (s.day === key) return { already: true };
-  const q = questionFor(key);
+  const s = state(save, key);
+  if (s.done) return { already: true };
+  const k = s.picks.length;
+  if (k > s.stage) return { bad: true }; // 맞힌 뒤에만 다음으로 — 생길 일은 없다
+  const q = questionFor(key, k);
   const i = Number(pick);
   if (!Number.isInteger(i) || i < 0 || i >= q.choices.length) return { bad: true };
   const ok = i === q.answer;
-  const prev = liveStreak(save, key);
-  s.day = key;
-  s.pick = i;
-  s.ok = ok;
+  s.picks.push(i);
+  let first = false;
   if (ok) {
+    s.stage = k + 1;
     s.right = (s.right || 0) + 1;
-    s.streak = prev + 1;
-    s.last = key;
-    s.best = Math.max(s.best || 0, s.streak);
-  } else s.streak = 0;
-  s.log = [...s.log.filter((x) => x.d !== key), { d: key, pick: i, ok }].slice(-LOG_DAYS - 1);
-  return { ok, tier: q.tier, answer: q.answer, e: q.e, streak: s.streak, right: s.right || 0, best: s.best || 0 };
+    if (k === 0) {
+      first = true;
+      s.streak = liveStreak(save, key) + 1;
+      s.last = key;
+      s.best = Math.max(s.best || 0, s.streak);
+    }
+    if (s.stage >= TIERS.length) { s.done = true; s.result = "clear"; }
+  } else {
+    s.done = true;
+    s.result = "fail";
+    if (k === 0) s.streak = 0;
+  }
+  if (s.done) logDay(s);
+  return { ok, k, tier: q.tier, first, streak: s.streak || 0, stage: s.stage, done: s.done, result: s.result, lost: ok ? 0 : s.stage };
 }
 
-module.exports = { BANK, TIERS, TIER_NAME, questionFor, view, answer, liveStreak, dayNum, keyOf };
+/** 🛑 스톱 — 맞힌 데까지 받고 끝낸다. 돌려주는 것: { stage } 또는 { bad } */
+function stop(save, key) {
+  const s = state(save, key);
+  if (s.done || !(s.stage > 0) || s.picks.length !== s.stage) return { bad: true };
+  s.done = true;
+  s.result = "stop";
+  logDay(s);
+  return { stage: s.stage };
+}
+
+module.exports = { BANK, TIERS, TIER_NAME, questionFor, dayQuestions, view, answer, stop, settle, liveStreak, potAt, dayNum, keyOf };

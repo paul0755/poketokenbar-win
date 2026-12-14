@@ -803,7 +803,7 @@
 
 <nav>
   <button data-tab="home" class="on">홈</button>
-  <button data-tab="shop">상점</button>
+  <button data-tab="shop">상점<i class="qznav-dot" id="quizNavDot" hidden></i></button>
   <button data-tab="box">박스</button>
   <button data-tab="room"><span class="w-poke">방</span><span class="w-digi">월드</span></button>
   <button data-tab="boss">보스</button>
@@ -860,11 +860,9 @@
       <span>이번 달 <b id="month">–</b><i class="won" id="monthWon"></i></span>
       <span class="wmb">
         <button class="mini ckbtn" id="homeCheckin" title="출석 — 하루 한 번 코인 🪙10" hidden>🗓 출석</button>
-        <button class="mini qzbtn" id="homeQuiz" title="오늘의 개발 퀴즈 — 하루 한 문제" hidden>🧠 오늘의 퀴즈<i class="dot" id="quizDot" hidden></i></button>
         <button class="mini rpbtn" id="openReport" title="주간 리포트 — 요일 · 시간대 · 많이 자란 아이">📊 주간 리포트<i class="dot" id="reportDot" hidden></i></button>
       </span>
     </div>
-    <div class="qz" id="quizCard" hidden></div><!-- 🧠 오늘의 개발 퀴즈(quiz.js) -->
 
     <h4>이번 달 일별<span class="peak" id="peak"></span></h4>
     <div class="chart" id="chart"></div>
@@ -891,6 +889,7 @@
     <div class="rm-switch" id="shSwitch">
       <button data-view="shop" class="on">🏪 상점</button>
       <button data-view="mall">🛒 길드 몰</button>
+      <button data-view="quiz" class="qzbtn" id="shQuizBtn" hidden>🧠 오늘의 퀴즈<i class="dot" id="quizDot" hidden></i></button>
       <span class="c" id="shCoin"></span>
     </div>
     <div id="shShop">
@@ -906,6 +905,8 @@
       <div id="ssList"></div>
     </div>
     </div>
+
+    <div id="shQuiz" hidden><div class="qz" id="quizCard"></div></div><!-- 🧠 오늘의 개발 퀴즈(quiz.js) -->
 
     <div id="shMall" hidden>
       <div class="ml-wallet" id="mlWallet"></div>

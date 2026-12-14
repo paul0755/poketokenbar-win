@@ -13,6 +13,9 @@
  *                                 🪙SELL_COINS 까지로 묶는다. 값을 낮게 둔 것도 그래서다 — 좋은 아이는
  *                                 몰에서 사람에게 파는 게 이득이어야 몰이 돈다
  *   몰 판매 대금 · 길드 주간 보상  — 길드 객체가 credit 으로 넣는다(아래)
+ *   개발 퀴즈      QUIZ_COINS     하루 한 판(스톱 앤 고). 고른 보기를 받아 서버가 채점한다 — 문제는 앱과 같은
+ *                                 src/main/quiz.js · quiz.json 으로 날짜에서 고른다. 다 맞힌 데까지의 판돈, 하나라도
+ *                                 틀리면 0. 첫 문제를 QUIZ_STREAK 일 연속 맞힐 때마다 QUIZ_STREAK_COINS 더
  *
  * ── 코인 → 사탕 (candy) ──
  * 사탕 환전의 반대. 🪙CANDY_COINS 에 🍬1, 하루 CANDY_MAX 개까지. 사탕 → 코인(🍬1 → 🪙5)보다
@@ -61,6 +64,7 @@
  *   POST /wallet/w0123456789ab/candy      코인 → 사탕 { key, day, n }    → { ...보기, got, paid }
  *   POST /wallet/w0123456789ab/redeem     조각으로 전설 받기 { key, line } → { ...보기, line }
  *   POST /wallet/w0123456789ab/swap       조각 바꾸기 { key, from, to }   → { ...보기 }
+ *   POST /wallet/w0123456789ab/quiz       개발 퀴즈 { key, day, picks[] }  → { ...보기, got, bonus, streak }
  *
  * debit · credit 은 밖에서 부를 수 없다 — walletRoute 가 넘기지 않고, 길드 객체(몰·주간 보상)만
  * 지갑 객체를 직접 부른다. debit 은 그래도 열쇠를 본다(사는 사람이 열쇠를 넘겨야 빠진다).
@@ -68,6 +72,7 @@
 
 import LINES from "../../src/main/lines.json" with { type: "json" };
 import DECO from "../../src/main/deco.json" with { type: "json" };
+import QUIZ from "../../src/main/quiz.js"; // 🧠 개발 퀴즈 — 앱과 같은 문제 고르기(채점)
 
 /** 코인 꾸미기 카탈로그 — id → { name, coins } (배경·가구 id 는 겹치지 않는다) */
 export const DECO_ITEMS = new Map([...DECO.themes, ...DECO.furni].map((d) => [d.id, d]));
@@ -105,6 +110,9 @@ export const EXCHANGE_RATE = 5;
 export const EXCHANGE_MAX = 5;
 export const CANDY_COINS = 20; // 코인 → 사탕 — 사탕 하나 값
 export const CANDY_MAX = 5; // 하루 사탕 몇 개까지
+export const QUIZ_COINS = [10, 25, 60]; // 🧠 개발 퀴즈 — 1 · 2 · 3문제째까지 맞히고 끝냈을 때(그 자리의 총액)
+export const QUIZ_STREAK = 7; // 첫 문제를 이만큼 연속으로 맞힐 때마다
+export const QUIZ_STREAK_COINS = 30;
 const LOG_KEEP = 30;
 
 const json = (body, status = 200) =>
@@ -264,6 +272,28 @@ export class Wallet {
       return json({ ...this.view(w), got: CHECKIN });
     }
 
+    if (action === "quiz") {
+      // 🧠 개발 퀴즈 — 그날 판을 끝냈을 때(스톱 · 올클리어 · 틀림) 한 번. 같은 날 다시 오면 그때 준 것을 그대로 돌려준다
+      if (!sane(body.day)) return fail("날짜가 맞지 않습니다. PC 시계를 확인해 주세요");
+      const picks = body.picks;
+      if (!Array.isArray(picks) || picks.length < 1 || picks.length > QUIZ_COINS.length || !picks.every((p) => Number.isInteger(p) && p >= 0 && p < 4)) return fail("잘못된 답입니다");
+      const q = w.quiz || {};
+      if (q.day === body.day) return json({ ...this.view(w), got: q.got || 0, bonus: q.bonus || 0, streak: q.streak || 0, again: true });
+      if (q.day && body.day < q.day) return fail("날짜가 맞지 않습니다");
+      const ok = picks.map((p, k) => p === QUIZ.questionFor(body.day, k).answer);
+      // 틀린 문제 다음으로는 갈 수 없다 — 틀린 게 마지막이 아니면 잘못 온 것
+      if (ok.slice(0, -1).some((x) => !x)) return fail("잘못된 답입니다");
+      const all = ok.every(Boolean);
+      const got = all ? QUIZ_COINS[picks.length - 1] : 0;
+      let streak = 0;
+      if (ok[0]) streak = q.first && QUIZ.dayNum(body.day) - QUIZ.dayNum(q.first) === 1 ? (q.streak || 0) + 1 : 1;
+      const bonus = ok[0] && streak % QUIZ_STREAK === 0 ? QUIZ_STREAK_COINS : 0;
+      w.quiz = { day: body.day, got, bonus, streak, first: ok[0] ? body.day : q.first || "" };
+      w.balance += got + bonus;
+      await this.save(w, got + bonus, `개발 퀴즈 ${all ? `${picks.length}문제` : "실패"}${bonus ? ` · ${streak}일 연속` : ""}`);
+      return json({ ...this.view(w), got, bonus, streak });
+    }
+
     if (action === "exchange") {
       const n = Number(body.n);
       if (!sane(body.day)) return fail("날짜가 맞지 않습니다. PC 시계를 확인해 주세요");
@@ -339,7 +369,7 @@ export async function walletCall(env, id, action, body) {
   return { status: res.status, ...(await res.json().catch(() => ({ ok: false, reason: "지갑 응답을 읽지 못했습니다" }))) };
 }
 
-/** Worker 쪽 — 밖에서 부를 수 있는 건 만들기 · 보기 · 출석 · 환전 · 상점에 팔기 · 꾸미기 사기 · 사탕 사기 · 조각 쓰기뿐이다 */
+/** Worker 쪽 — 밖에서 부를 수 있는 건 만들기 · 보기 · 출석 · 환전 · 상점에 팔기 · 꾸미기 사기 · 사탕 사기 · 조각 쓰기 · 개발 퀴즈뿐이다 */
 export async function walletRoute(request, env, id, action) {
   if (request.method !== "POST") return fail("POST 로 보내 주세요", 405);
   const len = Number(request.headers.get("content-length") || 0);
@@ -358,6 +388,6 @@ export async function walletRoute(request, env, id, action) {
     }
     return fail("지갑을 만들지 못했습니다. 다시 시도해 주세요", 503);
   }
-  if (!["checkin", "exchange", "sell", "buy", "candy", "redeem", "swap"].includes(action || "") && action) return fail("모르는 요청입니다", 404);
+  if (!["checkin", "exchange", "sell", "buy", "candy", "redeem", "swap", "quiz"].includes(action || "") && action) return fail("모르는 요청입니다", 404);
   return walletStub(env, id).fetch("https://wallet/" + (action || "view"), { method: "POST", body: await request.text() });
 }

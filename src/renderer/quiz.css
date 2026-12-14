@@ -1,16 +1,13 @@
-/* 🧠 오늘의 개발 퀴즈(quiz.js) — 홈의 "🧠 오늘의 퀴즈" 버튼으로 펼치는 카드 */
-.wm .qzbtn { position: relative; color: #b9a6ff; border-color: #4b3f7a; }
-.wm .qzbtn.on { background: #2a2540; }
-.wm .qzbtn .dot { position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+/* 🧠 오늘의 개발 퀴즈(quiz.js) — 상점 탭의 "🧠 오늘의 퀴즈"(상점 · 길드 몰 옆) */
+.rm-switch .qzbtn { position: relative; }
+.rm-switch .qzbtn .dot { position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+nav button .qznav-dot { display: inline-block; width: 6px; height: 6px; margin-left: 3px; vertical-align: top; border-radius: 50%; background: var(--red); }
+nav button .qznav-dot[hidden] { display: none; }
 
-.qz { margin-top: 9px; padding: 11px 12px; border-radius: 12px; border: 1px solid #3d3566; background: linear-gradient(160deg, rgba(124, 92, 255, .12), var(--card) 60%); }
+.qz { padding: 11px 12px; border-radius: 12px; border: 1px solid #3d3566; background: linear-gradient(160deg, rgba(124, 92, 255, .12), var(--card) 60%); }
 .qzhead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12px; }
 .qzhead b { font-size: 12.5px; }
-.qztag { font-size: 10px; padding: 1px 6px; border-radius: 8px; background: var(--card2); color: var(--muted); border: 1px solid var(--line); }
-.qztag.t-easy { color: #7ee0a0; border-color: #2d5a3c; }
-.qztag.t-mid { color: var(--orange); border-color: #6b4a22; }
-.qztag.t-hard { color: var(--red); border-color: #6b2a2a; }
-.qzst { font-size: 10.5px; color: var(--muted); }
+.qzstat { font-size: 10.5px; color: var(--muted); }
 .qznav { margin-left: auto; display: flex; gap: 4px; }
 
 .qzq { margin: 10px 0 8px; font-size: 13px; font-weight: 700; line-height: 1.5; }
@@ -42,3 +39,29 @@
 .qzpa b { color: var(--green); }
 .qzpe { color: var(--muted); }
 .qzgot { margin-left: 8px; font-size: 11px; font-weight: 700; color: var(--accent); }
+
+/* 스톱 앤 고 — 세 칸 사다리 · 스톱/고 고르기 */
+.qzlad { display: flex; align-items: center; gap: 4px; margin-top: 9px; }
+.qzar { font-style: normal; color: var(--dim); font-size: 12px; }
+.qzst { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 4px; border-radius: 9px; border: 1px solid var(--line); background: var(--card2); font-size: 10px; color: var(--muted); }
+.qzst .n { font-size: 12px; font-weight: 800; }
+.qzst .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.qzst b { font-size: 11.5px; color: var(--text); }
+.qzst.lock { opacity: .5; }
+.qzst.now { border-color: #7c5cff; background: #2a2540; color: #d6ccff; }
+.qzst.next { border-color: #7c5cff; border-style: dashed; color: #d6ccff; }
+.qzst.ok { border-color: #2f8a52; background: rgba(74, 222, 128, .12); color: var(--green); }
+.qzst.no { border-color: #9a3434; background: rgba(255, 90, 90, .12); color: var(--red); }
+.qzdone .qzq { margin-top: 8px; font-size: 12px; }
+.qzdone .qzb { cursor: default; }
+.qzdec { margin-top: 10px; padding: 9px 10px; border-radius: 10px; border: 1px dashed #7c5cff; background: rgba(124, 92, 255, .08); }
+.qzdq { font-size: 11.5px; line-height: 1.55; }
+.qzdq b { color: var(--accent); }
+.qzdq b.bad { color: var(--red); }
+.qzdb { display: flex; gap: 6px; margin-top: 8px; }
+.qzdb button { flex: 1; padding: 7px 8px; border-radius: 9px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.qzstop { border: 1px solid #6b5a1a; background: rgba(255, 203, 5, .12); color: var(--accent); }
+.qzgo { border: 1px solid #7c5cff; background: #3a2f7a; color: #fff; }
+.qzdb button:disabled { opacity: .5; cursor: default; }
+.qzpday { margin-top: 4px; font-size: 11px; font-weight: 800; color: var(--text); }
+.qzwait { margin-top: 5px; font-size: 11px; color: var(--orange); }

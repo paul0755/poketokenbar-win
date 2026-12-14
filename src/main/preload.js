@@ -95,6 +95,7 @@ contextBridge.exposeInMainWorld("ptb", {
   walletInfo: () => ipcRenderer.invoke("wallet-info"),
   walletCheckin: () => ipcRenderer.invoke("wallet-checkin"),
   quizAnswer: (i) => ipcRenderer.invoke("quiz-answer", i), // 🧠 오늘의 개발 퀴즈
+  quizStop: () => ipcRenderer.invoke("quiz-stop"), // 🛑 스톱 — 맞힌 데까지 받기
   walletBuyCandy: (n) => ipcRenderer.invoke("wallet-buy-candy", n),
   walletExchange: (n) => ipcRenderer.invoke("wallet-exchange", n),
   shopSell: (id) => ipcRenderer.invoke("shop-sell", id),

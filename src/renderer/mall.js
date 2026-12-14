@@ -40,6 +40,7 @@
     for (const x of $("shSwitch").querySelectorAll("button")) x.classList.toggle("on", x === b);
     $("shShop").hidden = view !== "shop";
     $("shMall").hidden = view !== "mall";
+    $("shQuiz").hidden = view !== "quiz"; // 🧠 오늘의 개발 퀴즈(quiz.js)
     open();
   });
 

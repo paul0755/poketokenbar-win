@@ -322,33 +322,86 @@ const CANDY_FEED = 10_000_000;
 const BATTLE_REWARDS_PER_DAY = 5;
 
 /*
- * 🧠 오늘의 개발 퀴즈(quiz.js) — 하루 한 문제. 보상은 모두 이 PC 세이브에서 준다(서버 · 코인을 쓰지 않는다).
- * 맞히면 사탕(어려운 날 더), 7일 연속 정답마다 ⚡ 메가 에너지 + 사탕. 칭호는 titles.js(맞힌 수 · 연속 기록)
+ * 🧠 오늘의 개발 퀴즈(quiz.js) — 스톱 앤 고. 하루 세 문제(쉬움 → 보통 → 어려움), 맞힐 때마다 판돈이 커진다.
+ * 🛑 스톱하면 그 판돈을 받고, 틀리면 그날 판돈을 잃는다. 보상은 🪙 코인 — 판을 끝내면 고른 보기를 서버 지갑에
+ * 보내고 서버가 채점해 넣는다(server/src/wallet.js quiz). 첫 문제를 7일 연속 맞히면 코인 더 + ⚡ 메가 에너지.
+ * 코인 지갑이 서버에 있어서 출석처럼 온라인을 켰을 때만, 포켓몬 세계에서만 연다.
+ * 서버에 못 보냈으면(오프라인) 다음 갱신 때 다시 보낸다 — 서버는 같은 날을 두 번 주지 않는다.
  */
-const QUIZ_CANDY = { easy: 2, mid: 2, hard: 3 };
-const QUIZ_STREAK = 7; // 이만큼 연속으로 맞힐 때마다
-const QUIZ_STREAK_CANDY = 5;
-const QUIZ_MEGA_FULL = 3; // ⚡ 가 가득이거나 디지털 월드라 못 줄 때 대신 주는 사탕
-const quizView = () => ({ ...quiz.view(save, todayKey()), candy: QUIZ_CANDY, every: QUIZ_STREAK, cur: CUR.icon });
-function quizAnswer(i) {
-  const r = quiz.answer(save, todayKey(), i);
-  if (r.already) return { ok: false, reason: "오늘 문제는 이미 풀었습니다. 내일 새 문제가 나옵니다" };
-  if (r.bad) return { ok: false, reason: "보기를 골라 주세요" };
-  const got = [];
-  if (r.ok) {
-    let c = QUIZ_CANDY[r.tier] || 2;
-    got.push(`${CUR.icon}${c}`);
-    if (r.streak % QUIZ_STREAK === 0) {
-      c += QUIZ_STREAK_CANDY;
-      if (!world.isDigimon && megaEnergy() < mega.MAX) { save.megaEnergy = megaEnergy() + 1; got.push(`⚡ 메가 에너지 1 + ${CUR.icon}${QUIZ_STREAK_CANDY} (${r.streak}일 연속!)`); }
-      else { c += QUIZ_MEGA_FULL; got.push(`${CUR.icon}${QUIZ_STREAK_CANDY + QUIZ_MEGA_FULL} (${r.streak}일 연속! ${world.isDigimon ? "" : "⚡ 가득이라 사탕으로"})`.replace(" )", ")")); }
+const QUIZ_POTS = [10, 25, 60]; // 화면에 보일 판돈 — 서버 wallet.js QUIZ_COINS 와 같게
+const QUIZ_STREAK = 7;
+const QUIZ_STREAK_COINS = 30; // 서버 QUIZ_STREAK_COINS
+const quizOn = () => !world.isDigimon && Boolean(onlineCfg().enabled);
+let quizSending = null;
+let quizTriedAt = 0;
+/** 끝낸 판을 서버에 보낸다(코인 받기). 이미 받았거나 보낼 것이 없으면 그대로 */
+async function quizClaim() {
+  const s = save.quiz;
+  if (!s || !s.done || s.paid || !Array.isArray(s.picks) || !s.picks.length || !quizOn()) return null;
+  if (quizSending) return quizSending;
+  quizTriedAt = Date.now();
+  quizSending = (async () => {
+    const e = await walletEnsure();
+    if (!e.ok) return e;
+    const day = s.day;
+    const r = await walletCall(`/${save.wallet.id}/quiz`, { key: save.wallet.key, day, picks: s.picks });
+    if (!r.ok || save.quiz !== s || s.day !== day) return r;
+    s.paid = true;
+    const got = [];
+    if (r.got) got.push(`🪙${r.got}`);
+    if (r.bonus) {
+      const mega_ = !world.isDigimon && megaEnergy() < mega.MAX;
+      if (mega_) save.megaEnergy = megaEnergy() + 1;
+      got.push(`${mega_ ? "⚡ 메가 에너지 1 + " : ""}🪙${r.bonus} (${r.streak}일 연속!)`);
     }
-    save.candyBonus = (save.candyBonus ?? 0) + c;
+    s.got = got;
+    writeSave();
+    refresh(true); // 새 칭호(titleView 가 준다) · 홈 퀴즈 칸
+    return { ok: true, got, balance: r.balance };
+  })();
+  try {
+    return await quizSending;
+  } finally {
+    quizSending = null;
   }
-  save.quiz.got = got; // 오늘 받은 것 — 카드에 남긴다(새 칭호 알림이 토스트를 덮어도 보이게)
+}
+/** 지난 날 스톱도 고도 안 하고 남겨 둔 판 — 받은 것으로 친다(앱을 끄고 자정이 지났을 때) */
+const quizSettle = () => quiz.settle(save, todayKey());
+function quizView() {
+  if (quizSettle()) writeSave();
+  const s = save.quiz || {};
+  // 못 보낸 판 — 1분에 한 번만 다시 보낸다
+  if (s.done && !s.paid && !quizSending && Date.now() - quizTriedAt > 60_000) quizClaim().catch(() => {});
+  return { ...quiz.view(save, todayKey(), QUIZ_POTS), on: quizOn(), paid: Boolean(s.paid) || !s.done, every: QUIZ_STREAK, bonus: QUIZ_STREAK_COINS, cur: "🪙" };
+}
+/** 판이 끝났을 때 — 코인을 받고 화면에 보낼 답을 만든다 */
+async function quizFinish(extra) {
   writeSave();
-  refresh(true); // 사탕 · 새 칭호(titleView 가 준다) · 홈 퀴즈 칸
-  return { ok: true, right: r.ok, answer: r.answer, e: r.e, streak: r.streak, got, quiz: quizView() };
+  const c = await quizClaim();
+  if (!c || !c.ok) refresh(true);
+  return { ok: true, ...extra, got: c && c.ok ? c.got : [], sent: Boolean(c && c.ok), reason: c && !c.ok ? c.reason : null, quiz: quizView() };
+}
+async function quizAnswer(i) {
+  if (!quizOn()) return { ok: false, reason: "온라인 기능을 켜면 개발 퀴즈를 풀 수 있습니다(코인 지갑)" };
+  quizSettle();
+  const old = save.quiz;
+  if (old && old.day !== todayKey() && old.done && !old.paid) await quizClaim().catch(() => {}); // 어제 판을 먼저 보낸다
+  const r = quiz.answer(save, todayKey(), i);
+  if (r.already) return { ok: false, reason: "오늘 퀴즈는 끝났습니다. 내일 새 문제가 나옵니다" };
+  if (r.bad) return { ok: false, reason: "보기를 골라 주세요" };
+  const extra = { right: r.ok, k: r.k, result: r.result, lost: r.ok ? 0 : quiz.potAt(QUIZ_POTS, r.lost) };
+  if (r.done) return quizFinish(extra);
+  writeSave();
+  refresh(true);
+  return { ok: true, ...extra, got: [], quiz: quizView() };
+}
+/** 🛑 스톱 — 맞힌 데까지의 판돈을 받는다 */
+async function quizStop() {
+  if (!quizOn()) return { ok: false, reason: "온라인 기능을 켜면 개발 퀴즈를 풀 수 있습니다(코인 지갑)" };
+  quizSettle();
+  const r = quiz.stop(save, todayKey());
+  if (r.bad) return { ok: false, reason: "지금은 멈출 수 없습니다" };
+  return quizFinish({ stage: r.stage });
 }
 
 /**
@@ -6063,6 +6116,7 @@ app.whenReady().then(async () => {
   ipcMain.handle("wallet-info", () => walletInfo());
   ipcMain.handle("wallet-checkin", () => walletCheckin());
   ipcMain.handle("quiz-answer", (_e, i) => quizAnswer(i));
+  ipcMain.handle("quiz-stop", () => quizStop());
   ipcMain.handle("wallet-exchange", (_e, n) => walletExchange(n));
   ipcMain.handle("wallet-buy-candy", (_e, n) => walletBuyCandy(n));
   ipcMain.handle("shop-sell", (_e, id) => shopSell(String(id || "")));
