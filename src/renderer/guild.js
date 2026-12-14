@@ -18,6 +18,7 @@
   let visiting = null; // 방을 구경하는 길드원. null 이면 길드 홀
   let loading = false;
   let room = null;
+  let adding = false; // 🏰 길드 안에서 "＋ 다른 길드" — 만들기 · 들어가기 칸을 연다
 
   /** 이번 주(월요일 0시 시작)와 오늘 — 메인 weekUsage 와 같은 꼴 */
   const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -189,17 +190,33 @@
     if (!s) return;
     const online = Boolean(s.online && s.online.enabled);
     const g = s.guild;
+    if (!g) adding = false;
     $("gdOff").hidden = online;
-    $("gdGone").hidden = !(online && g && g.gone);
-    $("gdNone").hidden = !(online && !g);
-    $("gdIn").hidden = !(online && g && !g.gone);
+    $("gdGone").hidden = !(online && g && g.gone && !adding);
+    $("gdNone").hidden = !(online && (!g || adding));
+    $("gdIn").hidden = !(online && g && !g.gone && !adding);
+    renderPick(online);
     if (g && g.gone) $("gdGoneMsg").textContent = g.gone;
-    if (online && !g && !$("gdTrainer").value) $("gdTrainer").value = (s.friend && s.friend.trainer) || "";
-    if (online && g && !g.gone) {
+    if (online && (!g || adding) && !$("gdTrainer").value) $("gdTrainer").value = (s.friend && s.friend.trainer) || "";
+    if (online && g && !g.gone && !adding) {
       if (!guild || guild.code !== g.code) $("gdTitle").textContent = g.name; // 불러온 뒤에는 마크와 함께 renderGuild 가 그린다
       $("gdCopy").textContent = "GLD-" + g.code;
       if (fetch || !guild) load();
     }
+  }
+
+  /** 🏰 든 길드 줄 — 지금 길드 · 다른 길드(눌러서 바꾸기) · ＋ 다른 길드 */
+  function renderPick(online) {
+    const s = last;
+    const g = s.guild;
+    const others = s.guilds || [];
+    $("gdPick").hidden = !(online && g);
+    if (!online || !g) return;
+    const room = [g, ...others].filter((x) => !x.gone).length < (s.guildMax || 5);
+    $("gdPick").innerHTML =
+      `<button class="${adding ? "" : "on"}${g.gone ? " gone" : ""}" data-cur>🏰 ${esc(g.name)}</button>` +
+      others.map((x) => `<button data-go="${esc(x.code)}" class="${x.gone ? "gone" : ""}" title="${x.gone ? esc(x.gone) : "이 길드로 바꾸기"}">${esc(x.name)}</button>`).join("") +
+      (room ? `<button class="add${adding ? " on" : ""}" data-add title="다른 길드도 만들거나 들어갑니다">＋ 다른 길드</button>` : "");
   }
 
   async function load() {
@@ -419,6 +436,9 @@
 
   /** 지금 들어가 있는 길드 코드 — 없으면 null */
   const myCode = () => (last && last.guild && !last.guild.gone ? last.guild.code : null);
+  /** 🏰 든 길드 코드 모두 · 더 들 수 있나 */
+  const myCodes = () => (last ? [last.guild, ...(last.guilds || [])].filter((x) => x && !x.gone).map((x) => x.code) : []);
+  const canAdd = () => myCodes().length < ((last && last.guildMax) || 5);
 
   /** 목록이나 랭킹을 받아 온다. 1분 안에 받은 게 있으면 그대로 쓴다(force 면 다시) */
   async function loadList(force = false) {
@@ -448,7 +468,7 @@
   function renderList() {
     syncView();
     const mine = myCode();
-    $("gdListNote").innerHTML = mine ? "한 번에 한 길드에만 있을 수 있어서, 다른 길드에는 <b>지금 길드를 나간 뒤</b> 들어갈 수 있습니다." : "";
+    $("gdListNote").innerHTML = mine && !canAdd() ? `길드는 ${(last && last.guildMax) || 5}곳까지 들 수 있어서, 다른 길드에는 <b>한 곳을 나간 뒤</b> 들어갈 수 있습니다.` : "";
     if (look.mode === "rank") return renderGuildRank();
     if (!found) return;
     $("gdList").innerHTML = listHtml($("gdFindQ").value, mine);
@@ -466,10 +486,10 @@
     if (!list.length) return `<div class="empty">"${esc(q)}"(이)가 들어간 길드가 없습니다</div>`;
     return list.map((x) => {
       const full = x.members >= x.max;
-      const me = mine && x.code === mine;
-      const btn = me ? "" : !mine
+      const me = myCodes().includes(x.code); // 🏰 든 길드 모두에 "내 길드"
+      const btn = me ? "" : canAdd()
         ? `<button class="mini2" data-join ${full ? "disabled" : ""}>${full ? "꽉 참" : "들어가기"}</button>`
-        : `<button class="mini2 off" data-later title="지금 길드를 나간 뒤 들어갈 수 있습니다">${full ? "꽉 참" : "들어가기"}</button>`;
+        : `<button class="mini2 off" data-later title="한 곳을 나간 뒤 들어갈 수 있습니다">${full ? "꽉 참" : "들어가기"}</button>`;
       return `<div class="g${full && !me ? " full" : ""}${me ? " mine" : ""}" data-code="${esc(x.code)}" data-name="${esc(x.name)}">
         <div class="tx">
           <div class="nm">${markImg(x.mark, x.code)}${esc(x.name)}${me ? '<i class="tag">내 길드</i>' : ""}<span>👥 ${x.members}/${x.max}</span></div>
@@ -569,7 +589,7 @@
     const later = e.target.closest("button[data-later]");
     if (later) {
       const name = later.closest("[data-name]").dataset.name;
-      return toast(`"${name}"에 들어가려면 먼저 지금 길드를 나가 주세요 — 한 번에 한 길드에만 있을 수 있습니다`, "bad");
+      return toast(`"${name}"에 들어가려면 먼저 한 길드를 나가 주세요 — 길드는 ${(last && last.guildMax) || 5}곳까지 들 수 있습니다`, "bad");
     }
     const b = e.target.closest("button[data-join]");
     if (!b || b.disabled) return;
@@ -585,7 +605,7 @@
     b.disabled = true;
     const r = await window.ptb.guildJoin({ code: row.dataset.code, trainer });
     b.disabled = false;
-    if (done(r)) { guild = null; visiting = null; found = null; ranked = null; setView("guild"); }
+    if (done(r)) { guild = null; visiting = null; found = null; ranked = null; adding = false; setView("guild"); }
     else loadList(true); // 그 사이 꽉 찼거나 없어졌을 수 있다
   });
   $("gdFindQ").addEventListener("input", () => renderList());
@@ -669,13 +689,13 @@
     $("gdCreate").disabled = true;
     const r = await window.ptb.guildCreate({ name: $("gdName").value, trainer: $("gdTrainer").value, listed: $("gdPublic").checked });
     $("gdCreate").disabled = false;
-    if (done(r)) { guild = null; visiting = null; }
+    if (done(r)) { guild = null; visiting = null; adding = false; }
   };
   $("gdJoin").onclick = async () => {
     $("gdJoin").disabled = true;
     const r = await window.ptb.guildJoin({ code: $("gdCode").value, trainer: $("gdTrainer").value });
     $("gdJoin").disabled = false;
-    if (done(r)) { guild = null; visiting = null; }
+    if (done(r)) { guild = null; visiting = null; adding = false; }
   };
   $("gdLeave").onclick = async () => {
     if (!sure($("gdLeave"), "정말 나가기")) return;
@@ -687,6 +707,19 @@
     visiting = null;
   };
   $("gdRefresh").onclick = () => load();
+  // 🏰 든 길드 바꾸기 · ＋ 다른 길드
+  $("gdPick").addEventListener("click", async (e) => {
+    const b = e.target.closest("button");
+    if (!b || b.disabled) return;
+    if (b.hasAttribute("data-add")) { adding = !adding; return show(); }
+    if (b.hasAttribute("data-cur")) { if (adding) { adding = false; show(); } return; }
+    if (b.dataset.go) {
+      b.disabled = true;
+      const r = await window.ptb.guildSwitch(b.dataset.go);
+      b.disabled = false;
+      if (done(r)) { guild = null; visiting = null; adding = false; }
+    }
+  });
   // 내 이름 바꾸기 — 길드원 목록 · 순위 · 홀 이름표에 바로 바뀐 이름이 뜬다
   const renameRow = (on) => {
     $("gdRenameRow").hidden = !on;

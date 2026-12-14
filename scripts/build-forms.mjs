@@ -1,5 +1,5 @@
 /**
- * 🔄 폼 체인지 — 로토무 5폼 · 토네로스 · 볼트로스 · 랜드로스 영물폼 · 블랙 · 화이트 큐레무를
+ * 🔄 폼 체인지 — 로토무 5폼 · 토네로스 · 볼트로스 · 랜드로스 영물폼 · 블랙 · 화이트 큐레무 · 스카이폼 쉐이미 · 오리진폼 기라티나 · 디아루가 · 펄기아를
  * src/main/species.json 에 폼 번호(10008 …)로 더하고, 없는 기술(얼음볼트 · 콜드플레어)을 moves.json 에 더한다.
  * 폼의 이름 · 도구 · 전용 기술 같은 규칙은 src/main/forms.js 에 있다 — 이 스크립트는 데이터만 만든다.
  *
@@ -20,7 +20,8 @@ import path from "node:path";
 
 const CACHE = path.join(process.cwd(), ".cache-pokeapi");
 const OUT = path.join(process.cwd(), "src", "main");
-const FORM_IDS = [10008, 10009, 10010, 10011, 10012, 10019, 10020, 10021, 10022, 10023];
+// 10245 · 10246 디아루가 · 펄기아 오리진폼은 레전드 아르세우스에서 나와 5세대 기술표가 없다 — 레벨업 기술은 원래 종 그대로
+const FORM_IDS = [10006, 10007, 10008, 10009, 10010, 10011, 10012, 10019, 10020, 10021, 10022, 10023, 10245, 10246];
 const BW = "black-white";
 const B2 = "black-2-white-2";
 
@@ -70,7 +71,7 @@ for (const id of FORM_IDS) {
   // 폼이 나온 세대에서 견준다 — 블랙 · 화이트에 없으면(영물폼 · 큐레무 합체) 블랙2 · 화이트2
   const group = levelMoves(p, BW).size ? BW : B2;
   const fm = levelMoves(p, group);
-  const bm = levelMoves(bp, group);
+  const bm = fm.size ? levelMoves(bp, group) : new Map(); // 그 세대에 폼 기술표가 없으면(오리진폼) 원래 종 기술 그대로
   const moves = new Map(base.moves.map(([m, lv]) => [m, lv]));
   for (const m of bm.keys()) if (!fm.has(m)) moves.delete(m);
   for (const [m, lv] of fm) if (!bm.has(m)) { moves.set(m, lv); if (!MOVES[m]) needMoves.add(m); }

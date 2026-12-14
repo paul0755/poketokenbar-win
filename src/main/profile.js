@@ -306,9 +306,13 @@ function activeMoveIds(mon, grown) {
 function formMoveOf(mon, grown) {
   const line = poke.LINES[mon.line];
   const dex = line && line.ids[poke.stageFor(grown)];
-  const id = dex ? forms.moveOf(mon, dex) : null;
+  // 🐉 유성의 조각을 지닌 레쿠쟈는 화룡점정을 안다(원작 — 화룡점정을 알아야 메가진화). mega.json 의 ascent
+  const ascent = dex && mon.hold && mon.hold === "mega-" + (ASCENT[dex] || {}).stone ? ASCENT[dex].ascent : null;
+  const id = dex ? forms.moveOf(mon, dex) || ascent : null;
   return id && MOVES[id] ? [id] : [];
 }
+/** 🐉 기술을 알아야 메가진화하는 종(레쿠쟈 — 화룡점정) — mega.js 는 profile 을 부르니 json 을 바로 읽는다 */
+const ASCENT = Object.fromEntries(require("./mega.json").filter((f) => f.ascent).map((f) => [f.dex, f]));
 
 /*
  * 💿 기술머신 — 어울리는 기술부터.

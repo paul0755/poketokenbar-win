@@ -1395,8 +1395,8 @@ function guildGone(r) {
  *   - 방에 코인 꾸미기가 있을 때: 정말 산 것인지 보고 안 산 것은 지운다(guild.js checkDeco)
  * 둘 다 아니면 보내지 않는다
  */
-const walletKeyFor = (snap) =>
-  save.wallet && save.wallet.key && (!(save.guild && save.guild.walletOk) || room.isCoin(snap.theme) || snap.furni.some(room.isCoin)) ? { walletKey: save.wallet.key } : {};
+const walletKeyFor = (snap, g = save.guild) =>
+  save.wallet && save.wallet.key && (!(g && g.walletOk) || room.isCoin(snap.theme) || snap.furni.some(room.isCoin)) ? { walletKey: save.wallet.key } : {};
 
 let guildPushed = { body: "", room: "", at: 0 };
 /**
@@ -1421,7 +1421,70 @@ async function guildPush(force = false) {
     if (r.status === 429) guildPushed.body = guildPushed.room = ""; // 너무 잦았다 — 다음 갱신 때 다시
     guildGone(r);
   }
+  guildPushOthers(snap, force).catch(() => {});
   return r;
+}
+
+/* ---------------- 🏰 여러 길드 ---------------- */
+
+const MAX_GUILDS = 5; // 지금 길드 + 다른 길드
+let otherPushed = new Map(); // code → { body, at }
+const myGuilds = () => [save.guild, ...(save.guilds || [])].filter(Boolean);
+
+/**
+ * 지금 보고 있지 않은 길드에도 내 칸을 올린다 — 그 길드의 홀 · 방 · 주간 순위에 내가 그대로 있게.
+ * 지금 길드보다 드물게(바뀐 게 있으면 10분에 한 번). 주간 보상은 서버가 지갑마다 한 길드에서만 준다
+ */
+async function guildPushOthers(snap, force = false) {
+  for (const g of save.guilds || []) {
+    if (g.gone) continue;
+    const body = JSON.stringify(snap);
+    const p = otherPushed.get(g.code);
+    if (!force && p && (p.body === body || Date.now() - p.at < 10 * 60_000)) continue;
+    otherPushed.set(g.code, { body, at: Date.now() });
+    const r = await guildCall(`/${g.code}/update`, { memberId: g.memberId, key: g.key, member: snap, ...walletKeyFor(snap, g) });
+    if (r.ok) {
+      let dirty = false;
+      if (Boolean(r.leader) !== Boolean(g.leader)) { g.leader = Boolean(r.leader); dirty = true; }
+      if (r.walletOk != null && Boolean(r.walletOk) !== Boolean(g.walletOk)) { g.walletOk = Boolean(r.walletOk); dirty = true; }
+      if (dirty) writeSave();
+    } else if (r.status === 403 || r.status === 404) {
+      g.gone = r.status === 404 ? "길드가 없어졌습니다" : "길드에서 내보내졌습니다";
+      writeSave();
+      refresh(true);
+    } else if (r.status === 429) otherPushed.delete(g.code);
+  }
+}
+
+/** 새로 든 길드를 지금 길드로 — 보던 길드는 다른 길드 목록으로 */
+function guildAdd(g) {
+  if (save.guild && !save.guild.gone) save.guilds = [save.guild, ...(save.guilds || []).filter((x) => x.code !== save.guild.code)];
+  save.guilds = (save.guilds || []).filter((x) => x.code !== g.code);
+  save.guild = g;
+  guildPushed = { body: "", room: "", at: Date.now() };
+  guildCache = null;
+}
+
+/** 더 들 수 있나 — 이미 든 길드 · 칸 수 */
+function guildRoomFor(code) {
+  const live = myGuilds().filter((g) => !g.gone);
+  if (code && live.some((g) => g.code === code)) return { ok: false, reason: "이미 들어가 있는 길드입니다" };
+  if (live.length >= MAX_GUILDS) return { ok: false, reason: `길드는 ${MAX_GUILDS}곳까지 들 수 있습니다. 한 곳을 나간 뒤에 들어가 주세요` };
+  return { ok: true };
+}
+
+/** 🏰 보는 길드 바꾸기 — 홀 · 결투 · 몰 · 레이드가 그 길드 것이 된다 */
+function guildSwitch(code) {
+  const g = (save.guilds || []).find((x) => x.code === String(code || ""));
+  if (!g) return { ok: false, reason: "들어가 있지 않은 길드입니다" };
+  save.guilds = [...(save.guild ? [save.guild] : []), ...save.guilds.filter((x) => x !== g)];
+  save.guild = g;
+  guildPushed = { body: "", room: "", at: 0 };
+  guildCache = null;
+  writeSave();
+  refresh(true);
+  guildPush(true).catch(() => {});
+  return { ok: true, message: `🏰 ${g.name}(으)로 왔습니다` };
 }
 
 function setTrainer(trainer) {
@@ -1432,29 +1495,29 @@ function setTrainer(trainer) {
 }
 
 async function guildCreate({ name, trainer, listed = false } = {}) {
-  if (save.guild && !save.guild.gone) return { ok: false, reason: "이미 길드에 들어가 있습니다. 나간 뒤에 만들어 주세요" };
+  const room0 = guildRoomFor(null); // 🏰 여러 길드 — 칸이 남았나
+  if (!room0.ok) return room0;
   if (!setTrainer(trainer)) return { ok: false, reason: "트레이너 이름을 넣어 주세요" };
   if (!String(name || "").trim()) return { ok: false, reason: "길드 이름을 넣어 주세요" };
   const snap = guildSnap();
   const r = await guildCall("", { name: String(name).trim().slice(0, 20), listed: Boolean(listed), member: snap, ...walletKeyFor(snap) });
   if (!r.ok) return r;
-  save.guild = { code: r.code, name: r.name, memberId: r.memberId, key: r.key, leader: true, walletOk: Boolean(r.walletOk) };
-  guildPushed = { body: "", room: "", at: Date.now() };
+  guildAdd({ code: r.code, name: r.name, memberId: r.memberId, key: r.key, leader: true, walletOk: Boolean(r.walletOk) });
   writeSave();
   refresh(true);
   return { ok: true, code: r.code, message: `길드 "${r.name}"를 만들었습니다. ${r.listed ? "길드 목록에 올렸습니다" : "코드를 친구에게 알려 주세요"}` };
 }
 
 async function guildJoin({ code, trainer } = {}) {
-  if (save.guild && !save.guild.gone) return { ok: false, reason: "이미 길드에 들어가 있습니다. 나간 뒤에 들어가 주세요" };
   if (!setTrainer(trainer)) return { ok: false, reason: "트레이너 이름을 넣어 주세요" };
   const c = String(code || "").toUpperCase().replace(/^GLD-?/, "").replace(/[^A-Z0-9]/g, "");
   if (!/^[A-HJ-NP-Z2-9]{8}$/.test(c)) return { ok: false, reason: "길드 코드는 8글자입니다 (예: GLD-ABCD2345)" };
+  const room0 = guildRoomFor(c); // 🏰 여러 길드 — 이미 든 길드 · 칸 수
+  if (!room0.ok) return room0;
   const snap = guildSnap();
   const r = await guildCall(`/${c}/join`, { member: snap, ...walletKeyFor(snap) });
   if (!r.ok) return r;
-  save.guild = { code: c, name: r.name, memberId: r.memberId, key: r.key, leader: false, walletOk: Boolean(r.walletOk) };
-  guildPushed = { body: "", room: "", at: Date.now() };
+  guildAdd({ code: c, name: r.name, memberId: r.memberId, key: r.key, leader: false, walletOk: Boolean(r.walletOk) });
   writeSave();
   refresh(true);
   return { ok: true, message: `길드 "${r.name}"에 들어왔습니다` };
@@ -1499,11 +1562,18 @@ async function guildLeave() {
     // 이미 내보내졌거나 길드가 없으면 서버에 지울 것도 없다 — 내 쪽만 지우면 된다
     if (!r.ok && r.status !== 403 && r.status !== 404) return r;
   }
-  save.guild = null;
+  // 🏰 다른 길드가 있으면 그 길드로 — 내보내진(gone) 길드보다 남아 있는 길드부터
+  const rest = (save.guilds || []).filter((x) => x.code !== g.code);
+  const next = rest.find((x) => !x.gone) || rest[0] || null;
+  save.guilds = rest.filter((x) => x !== next);
+  save.guild = next;
+  otherPushed.delete(g.code);
+  guildPushed = { body: "", room: "", at: 0 };
   guildCache = null;
   writeSave();
   refresh(true);
-  return { ok: true, message: "길드에서 나왔습니다" };
+  if (next) guildPush(true).catch(() => {});
+  return { ok: true, message: next ? `길드 "${g.name}"에서 나왔습니다 — 🏰 ${next.name}(으)로 왔습니다` : "길드에서 나왔습니다" };
 }
 
 /**
@@ -3037,6 +3107,7 @@ let save = {
   weeklyAll: 0, // 🎫 지금까지 받은 증표 수(주가 바뀌어도 남는다)
   road: null, // 🏆 챔피언 로드 이번 주 진행 — { week, cleared(깬 관문 수), loss(진 횟수) }
   champion: null, // 🏆 챔피언 기록 — { clears, streak, best, last(주), hall: [{ week, team }] }
+  guilds: [], // 🏰 지금 보고 있지 않은 다른 길드들(save.guild 와 같은 꼴) — 여러 길드에 들 수 있다(MAX_GUILDS)
   updateSkip: null, // "이 버전은 그만 알리기"를 누른 새 버전 — 팝오버 띠만 접는다
   updateNotified: null, // Windows 알림을 이미 보낸 새 버전 — 버전마다 한 번
   newsSeen: null, // 📢 새 소식을 열어 본 버전 — 지금 버전과 다르면 📢 에 빨간 점
@@ -3245,6 +3316,7 @@ function loadSave() {
   }
   if (!Array.isArray(save.seen)) save.seen = [];
   if (!Array.isArray(save.graduated)) save.graduated = [];
+  if (!Array.isArray(save.guilds)) save.guilds = []; // 🏰 옛 세이브 — 길드 하나뿐
   if (!save.maxStage || typeof save.maxStage !== "object") save.maxStage = {};
   if (!Array.isArray(save.box)) save.box = [];
   if (!Array.isArray(save.petIds)) save.petIds = [];
@@ -3753,7 +3825,8 @@ function stoneShop() {
     const verb = f.primal ? "원시회귀" : "메가진화"; // 🌊🌋 쪽빛구슬 · 주홍구슬
     return {
       id, name: f.stoneName, mega: f.name, cost, icon: f.primal ? "🔮" : "💎",
-      desc: `지닌 ${battle.josa(base, "이가")} 결투에 나가면 ⚡ 메가 에너지 하나로 ${f.name}(으)로 ${verb}한다. 마스터면 에너지 없이 늘 ${verb}해 있다`,
+      desc: `지닌 ${battle.josa(base, "이가")} 결투에 나가면 ⚡ 메가 에너지 하나로 ${f.name}(으)로 ${verb}한다. 마스터면 에너지 없이 늘 ${verb}해 있다` +
+        (f.ascent && MOVES[f.ascent] ? `. 지니는 동안 ${MOVES[f.ascent].n}을(를) 늘 씁니다(원작처럼 이 기술을 알아야 메가진화)` : ""), // 🐉 레쿠쟈
       have: (save.items || {})[id] || 0,
       held: save.box.filter((m) => m.hold === id).length,
       afford: c.left >= cost,
@@ -4025,6 +4098,8 @@ async function buildStats() {
     mega: megaView(),
     room: roomState(),
     guild: save.guild ? { code: save.guild.code, name: save.guild.name, leader: Boolean(save.guild.leader), memberId: save.guild.memberId, gone: save.guild.gone || null, share: save.guildShare !== false } : null,
+    guilds: (save.guilds || []).map((g) => ({ code: g.code, name: g.name, gone: g.gone || null })), // 🏰 다른 길드
+    guildMax: MAX_GUILDS,
     couple: world.isDigimon ? null : coupleState(), // 💞 커플 — 방 탭 💞 칸
     burning: burning.status(new Date(), burn),
     online: onlineCfg(),
@@ -6335,6 +6410,7 @@ app.whenReady().then(async () => {
   ipcMain.handle("guild-create", (_e, a) => guildCreate(a));
   ipcMain.handle("guild-join", (_e, a) => guildJoin(a));
   ipcMain.handle("guild-leave", () => guildLeave());
+  ipcMain.handle("guild-switch", (_e, code) => guildSwitch(String(code || ""))); // 🏰 여러 길드
   ipcMain.handle("guild-kick", (_e, id) => guildKick(String(id || "")));
   ipcMain.handle("guild-view", () => guildView());
   ipcMain.handle("guild-share", (_e, on) => guildShare(on));

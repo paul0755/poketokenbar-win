@@ -8,6 +8,9 @@
  *   🪞 비추는거울     — 토네로스 · 볼트로스 · 랜드로스 화신폼 ↔ 영물폼
  *   🧬 유전자쐐기     — 큐레무 + 제크로무 → 블랙큐레무, 큐레무 + 레시라무 → 화이트큐레무.
  *      합체한 짝은 박스에서 빠져 큐레무 안에 들어간다(mon.fused). 분리하면 그대로 돌아온다
+ *   🌸 그라시데아꽃   — 쉐이미 랜드폼 ↔ 스카이폼(원작의 밤 · 얼음 상태에서 돌아오는 규칙은 없다 — 바꾼 대로 지낸다)
+ *   💠 백금옥         — 기라티나 어나더폼 ↔ 오리진폼(원작은 지니면 바뀐다 — 여기선 지닌 물건 칸을 쓰지 않는다)
+ *   💎 큰금강옥 · ⚪ 큰백옥 — 디아루가 · 펄기아 ↔ 오리진폼(레전드 아르세우스)
  *
  * ── 데이터 ──
  * 폼은 species.json 에 폼 번호(PokéAPI 의 10008 …)로 들어 있다(scripts/build-forms.mjs) — 타입 · 종족값 · 특성 · 레벨업 기술.
@@ -27,17 +30,25 @@ const FORMS = [
   { dex: 641, key: "therian", id: 10019, name: "토네로스(영물폼)", short: "영물폼", tool: "reveal-glass" },
   { dex: 642, key: "therian", id: 10020, name: "볼트로스(영물폼)", short: "영물폼", tool: "reveal-glass" },
   { dex: 645, key: "therian", id: 10021, name: "랜드로스(영물폼)", short: "영물폼", tool: "reveal-glass" },
+  { dex: 492, key: "sky", id: 10006, name: "쉐이미(스카이폼)", short: "스카이폼", tool: "gracidea" },
+  { dex: 487, key: "origin", id: 10007, name: "기라티나(오리진폼)", short: "오리진폼", tool: "griseous-orb" },
+  { dex: 483, key: "origin", id: 10245, name: "디아루가(오리진폼)", short: "오리진폼", tool: "adamant-crystal" },
+  { dex: 484, key: "origin", id: 10246, name: "펄기아(오리진폼)", short: "오리진폼", tool: "lustrous-globe" },
   { dex: 646, key: "black", id: 10022, name: "블랙큐레무", short: "블랙", tool: "dna-splicers", partner: 644 },
   { dex: 646, key: "white", id: 10023, name: "화이트큐레무", short: "화이트", tool: "dna-splicers", partner: 643 },
 ];
 
 /** 원래 모습의 이름(폼 고르기 단추) — 원작 표기 */
-const BASE_NAME = { 479: "로토무", 641: "화신폼", 642: "화신폼", 645: "화신폼", 646: "큐레무" };
+const BASE_NAME = { 492: "랜드폼", 487: "어나더폼", 483: "디아루가", 484: "펄기아", 479: "로토무", 641: "화신폼", 642: "화신폼", 645: "화신폼", 646: "큐레무" };
 
 /** 도구 — 한 번 사면 계속 쓴다(save.items[id] = 1). 상점에는 그 도구를 쓸 아이가 박스에 있을 때만 나온다 */
 const TOOLS = {
   "rotom-catalog": { id: "rotom-catalog", name: "로토무 카탈로그", icon: "📖", dex: [479], desc: "로토무를 히트 · 워시 · 프로스트 · 스핀 · 커트 로토무로" },
   "reveal-glass": { id: "reveal-glass", name: "비추는거울", icon: "🪞", dex: [641, 642, 645], desc: "토네로스 · 볼트로스 · 랜드로스를 화신폼 ↔ 영물폼으로" },
+  gracidea: { id: "gracidea", name: "그라시데아꽃", icon: "🌸", dex: [492], desc: "쉐이미를 랜드폼 ↔ 스카이폼으로" },
+  "griseous-orb": { id: "griseous-orb", name: "백금옥", icon: "💠", dex: [487], desc: "기라티나를 어나더폼 ↔ 오리진폼으로" },
+  "adamant-crystal": { id: "adamant-crystal", name: "큰금강옥", icon: "💎", dex: [483], desc: "디아루가를 원래 모습 ↔ 오리진폼으로" },
+  "lustrous-globe": { id: "lustrous-globe", name: "큰백옥", icon: "⚪", dex: [484], desc: "펄기아를 원래 모습 ↔ 오리진폼으로" },
   "dna-splicers": { id: "dna-splicers", name: "유전자쐐기", icon: "🧬", dex: [646], desc: "큐레무를 제크로무와 합체해 블랙큐레무, 레시라무와 합체해 화이트큐레무로" },
 };
 const TOOL_PRICE = 10; // 🍬 — 메가스톤과 같다. 한 번만 산다

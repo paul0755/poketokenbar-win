@@ -68,6 +68,7 @@ contextBridge.exposeInMainWorld("ptb", {
   guildCreate: (a) => ipcRenderer.invoke("guild-create", a),
   guildJoin: (a) => ipcRenderer.invoke("guild-join", a),
   guildLeave: () => ipcRenderer.invoke("guild-leave"),
+  guildSwitch: (code) => ipcRenderer.invoke("guild-switch", code), // 🏰 여러 길드
   guildKick: (id) => ipcRenderer.invoke("guild-kick", id),
   guildView: () => ipcRenderer.invoke("guild-view"),
   guildBattle: (id) => ipcRenderer.invoke("guild-battle", id),

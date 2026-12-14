@@ -605,6 +605,13 @@
   .fmopt button small { display: block; margin-top: 1px; font-size: 9.5px; font-weight: 600; color: var(--muted); } /* 🔄 로토무 폼 — 전용 기술 */
   .fmopt button.on { color: #14151a; background: var(--accent); border-color: var(--accent); opacity: 1; }
   .fmopt button.on small { color: #3a3320; }
+  /* 🏰 든 길드 — 눌러서 바꾸기 · ＋ 다른 길드 */
+  .gd-pick { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 8px; }
+  .gd-pick button { font: inherit; font-size: 11.5px; font-weight: 700; color: var(--text); background: #2a2d36; border: 1px solid #3a3e4a; border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+  .gd-pick button:hover { border-color: var(--accent); }
+  .gd-pick button.on { color: #14151a; background: var(--accent); border-color: var(--accent); cursor: default; }
+  .gd-pick button.gone { opacity: .55; text-decoration: line-through; }
+  .gd-pick button.add { color: var(--muted); border-style: dashed; }
   .mvpick .feed button { background: #353945; } /* 패널 바탕(살짝 밝다) 위라 한 단계 밝게 — 안 그러면 글자만 떠 보인다 */
   .mvpick .feed button:hover { border-color: var(--accent); }
   .mvpick .feed button[data-mvsave] { color: #14151a; background: var(--accent); border-color: var(--accent); }
@@ -1117,6 +1124,7 @@
           토큰 사용 기록(로그) 자체는 보내지 않습니다.</p>
         <button class="mini2" id="gdOpenSettings">설정 › 온라인 기능 켜기</button>
       </div>
+      <div class="gd-pick" id="gdPick" hidden></div>
       <div class="gd-box" id="gdGone" hidden>
         <b id="gdGoneMsg"></b>
         <p>이 길드의 기록을 내 쪽에서도 지웁니다.</p>
@@ -1140,7 +1148,7 @@
           <b>코드로 들어가기</b>
           <div class="gd-row"><input class="gd-in" id="gdCode" maxlength="12" placeholder="GLD-ABCD2345" /><button class="mini2" id="gdJoin">들어가기</button></div>
         </div>
-        <div class="note">한 번에 한 길드에만 들어갈 수 있습니다(최대 30명). 방을 꾸미면 길드에도 저절로 올라갑니다.</div>
+        <div class="note">길드는 5곳까지 들 수 있습니다(길드마다 최대 30명). 방을 꾸미면 든 길드 모두에 저절로 올라갑니다. 주간 코인 보상은 한 주에 한 길드에서만 받습니다.</div>
       </div>
       <div id="gdIn" hidden>
         <div class="gd-head">
