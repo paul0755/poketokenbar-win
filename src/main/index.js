@@ -3129,6 +3129,7 @@ let save = {
   guilds: [], // 🏰 지금 보고 있지 않은 다른 길드들(save.guild 와 같은 꼴) — 여러 길드에 들 수 있다(MAX_GUILDS)
   updateSkip: null, // "이 버전은 그만 알리기"를 누른 새 버전 — 팝오버 띠만 접는다
   updateNotified: null, // Windows 알림을 이미 보낸 새 버전 — 버전마다 한 번
+  updateTry: null, // ⬇ 업데이트를 누른 때 { from, to, at } — 다시 켜졌을 때 다 깔렸나 본다(updateAftermath)
   newsSeen: null, // 📢 새 소식을 열어 본 버전 — 지금 버전과 다르면 📢 에 빨간 점
   week: null, // 📊 이번 주 — { key, start: { id: 성장량 }, last: { id: 성장량 } } (report.track)
   weekLog: [], // 📊 지난 리포트 — 주가 바뀔 때 한 장씩(report.archive), 12주까지
@@ -4318,16 +4319,29 @@ async function installUpdate() {
     });
     updateDl = { pct: 100, installing: true };
     pushUpdate();
+    save.updateTry = { from: CUR_VERSION, to: want.version, at: Date.now() }; // 다시 켰을 때 다 깔렸나 본다(updateAftermath)
     writeSave();
-    // --updated: 바로가기를 다시 만들지 않는다 · --force-run: 조용히 깔고 나서 앱을 켠다(electron-builder NSIS)
-    const child = require("node:child_process").spawn(file, ["/S", "--updated", "--force-run"], { detached: true, stdio: "ignore", windowsHide: false });
-    await new Promise((res, rej) => {
-      child.once("spawn", res);
-      child.once("error", rej);
+    // 깔기 도우미(update.js HELPER) — 앱이 다 꺼질 때까지 기다렸다가 깔고, 새 앱이 안 뜨면 한 번 더 · 그래도 안 되면 지금 앱을 다시 켠다
+    const cp = require("node:child_process");
+    const start = (cmd, args, opts) => new Promise((res, rej) => {
+      const c = cp.spawn(cmd, args, { detached: true, stdio: "ignore", ...opts });
+      c.once("spawn", () => { c.unref(); res(); });
+      c.once("error", rej);
     });
-    child.unref();
+    const log = path.join(dir, "update.log");
+    const h = update.helperSpawn({ appPid: process.pid, appExe: process.execPath, setupFile: file, log });
+    let up = false;
+    try {
+      await start(h.cmd, h.args, { env: h.env, windowsHide: true, windowsVerbatimArguments: true });
+      for (let i = 0; i < 25 && !(up = fs.existsSync(log)); i++) await new Promise((r) => setTimeout(r, 200)); // 도우미가 떴다 = 첫 줄을 적었다
+    } catch (e) {
+      console.error("[update] 도우미", e.message);
+    }
+    // 도우미가 5초 안에 안 뜨면 예전처럼 — 설치 파일을 바로(--updated: 바로가기를 다시 만들지 않는다 · --force-run: 깔고 나서 앱을 켠다)
+    if (!up) await start(file, ["/S", "--updated", "--force-run"], { windowsHide: false });
     console.log(`[update] ${CUR_VERSION} → ${want.version} 설치 시작`);
-    setTimeout(() => app.quit(), 400);
+    setTimeout(() => app.quit(), 300);
+    setTimeout(() => app.exit(0), 4000); // 무엇이 끄기를 붙잡아도 — 도우미가 기다리는 건 이 프로세스가 끝나는 것
     return { ok: true, installing: true };
   } catch (e) {
     console.error("[update]", e.message);
@@ -4336,6 +4350,29 @@ async function installUpdate() {
     openUpdate(); // 예전처럼 — 페이지에서 받으면 된다
     return { ok: false, reason: `${e.message} — 릴리스 페이지를 열었어요` };
   }
+}
+
+/**
+ * ⬇ 업데이트 뒤 다시 켜졌을 때 — 다 깔렸나(save.updateTry). 안 깔렸으면(도우미가 지금 앱을 다시 켰다) 알린다.
+ * 깔렸으면 조용히 지운다. 도우미의 기록(update.log)은 콘솔에 — 왜 안 됐나 볼 때
+ */
+function updateAftermath() {
+  const t = save.updateTry;
+  if (!t) return;
+  save.updateTry = null;
+  writeSave();
+  if (!update.newer(t.to, CUR_VERSION)) return; // 지금이 그 버전(이상)이다
+  if (Date.now() - (t.at || 0) > 3600_000) return; // 한참 전 일 — 이미 다른 길로 깔았거나 그만둔 것
+  try {
+    const log = fs.readFileSync(path.join(app.getPath("temp"), "PokeTokenBar-update", "update.log"), "utf8");
+    console.error("[update] 끝나지 않았다\n" + log.trim());
+  } catch {}
+  try {
+    if (!Notification.isSupported()) return;
+    updateNote = new Notification({ title: `⚠️ ${t.to} 업데이트가 끝나지 않았습니다`, body: `지금 ${CUR_VERSION} 그대로입니다. 눌러서 [⬇ 업데이트]를 한 번 더 눌러 주세요`, silent: false });
+    updateNote.on("click", showUpdate);
+    updateNote.show();
+  } catch {}
 }
 
 /** Windows 알림을 누르면 — 팝오버를 열어 띠의 [⬇ 업데이트]를 보여 준다 */
@@ -6354,6 +6391,7 @@ app.whenReady().then(async () => {
    * 절전에서 깨면(네트워크가 붙을 시간을 두고) 마지막 확인에서 1시간 넘었으면 바로 본다.
    */
   setTimeout(() => maybeCheckUpdate(0), 15_000);
+  setTimeout(updateAftermath, 5000); // ⬇ 업데이트 뒤 — 다 깔렸나
   setInterval(() => maybeCheckUpdate(UPDATE_EVERY_MS), UPDATE_TICK_MS);
   const onWake = () => setTimeout(() => maybeCheckUpdate(UPDATE_WAKE_GAP_MS), 30_000);
   powerMonitor.on("resume", onWake);

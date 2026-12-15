@@ -12,6 +12,15 @@
  * "추가 정보 → 실행" 없이 돈다. 설치 파일을 조용히(/S) 돌리고 앱을 끄면, 다 깔고 앱을 다시 켠다(--force-run).
  * 받지 못하면 예전처럼 릴리스 페이지를 연다.
  *
+ * ── 깔기 도우미(HELPER) ──
+ * 예전엔 설치 파일을 바로 띄우고 0.4초 뒤 앱을 껐다. 설치 파일이 아직 꺼지는 중인 앱을 보고 그만두면
+ * 앱은 꺼진 채, 새 버전도 안 깔린 채 남았다(한 번 더 누르면 됐다). 이제는 숨은 PowerShell 도우미가
+ * ① 앱(설치 폴더의 프로세스)이 다 꺼질 때까지 기다렸다가 ② 설치 파일을 돌리고 ③ 새 앱이 떴나 본다.
+ * 안 떴으면 한 번 더 깔고, 그래도 안 되면 깔려 있는 앱을 다시 켠다 — 꺼진 채로 두지 않는다.
+ * 경로는 환경 변수(PTB_*)로 넘긴다 — 한글 · 띄어쓰기가 있는 경로도 따옴표 걱정이 없다. 스크립트 파일(.ps1)이 아니라
+ * -EncodedCommand 라 실행 정책과 상관없다. 한 일은 받은 폴더의 update.log 에 적는다.
+ * PowerShell 을 detached 로 바로 띄우면 아무것도 안 하고 0 으로 끝나는 PC 가 있어 cmd 의 start 로 띄운다.
+ *
  * 네트워크는 하루 몇 번뿐이다(켤 때 · 6시간마다 · 절전에서 깰 때 · 직접 누를 때). 토큰 기록 같은 건 아무것도 보내지 않는다.
  */
 const REPO = "paul0755/poketokenbar-win";
@@ -106,6 +115,51 @@ async function download(setup, dir, onPct = () => {}) {
   }
 }
 
+/**
+ * 깔기 도우미 — PowerShell -Command 로 돈다(머리말). 환경 변수:
+ *   PTB_PID 꺼질 앱 · PTB_DIR 설치 폴더 · PTB_SETUP 설치 파일 · PTB_EXE 다시 켤 앱 · PTB_LOG 기록
+ */
+const HELPER = [
+  "$ErrorActionPreference = 'SilentlyContinue'",
+  "function L($m) { Add-Content -LiteralPath $env:PTB_LOG -Value ((Get-Date -Format 'HH:mm:ss') + ' ' + $m) -Encoding UTF8 }",
+  "$dir = $env:PTB_DIR.TrimEnd('\\') + '\\'",
+  // 설치 폴더에서 도는 프로세스(앱 · 펫 · GPU …) — 설치 파일은 임시 폴더라 들지 않는다
+  "function Mine { @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) }) }",
+  "L ('wait pid ' + $env:PTB_PID)",
+  // ① 앱이 다 꺼질 때까지 — 10초가 지나도 남았으면 끈다, 20초까지
+  "for ($i = 0; $i -lt 40 -and @(Mine).Count; $i++) { if ($i -eq 20) { L 'force stop'; Mine | ForEach-Object { Stop-Process -Id $_.ProcessId -Force } }; Start-Sleep -Milliseconds 500 }",
+  "L ('left ' + @(Mine).Count)",
+  // ② 깔고 ③ 새 앱이 떴나 — 안 떴으면 한 번 더
+  "for ($t = 1; $t -le 2; $t++) {",
+  "  L ('setup ' + $t)",
+  "  $p = Start-Process -FilePath $env:PTB_SETUP -ArgumentList '/S', '--updated', '--force-run' -PassThru",
+  "  if (-not $p) { L 'setup failed to start'; break }",
+  "  $null = $p.Handle; $p.WaitForExit()",
+  "  L ('exit ' + $p.ExitCode)",
+  "  for ($i = 0; $p.ExitCode -eq 0 -and $i -lt 30 -and -not @(Mine).Count; $i++) { Start-Sleep -Milliseconds 500 }", // 실패로 끝났으면 기다릴 것 없다
+  "  if (@(Mine).Count) { L 'running'; exit 0 }",
+  "}",
+  // 그래도 안 되면 깔려 있는 앱이라도 다시 켠다
+  "L 'relaunch'",
+  "Start-Process -FilePath $env:PTB_EXE",
+].join("\n");
+
+/**
+ * 도우미를 띄울 것 — child_process.spawn(cmd, args, { env, windowsVerbatimArguments: true }) 에 그대로.
+ * appPid · appExe 는 지금 앱, setupFile 은 받은 설치 파일, log 는 기록 파일(도우미가 뜨면 맨 먼저 적는다)
+ */
+function helperSpawn({ appPid, appExe, setupFile, log, env = process.env }) {
+  const path = require("path");
+  const root = env.SystemRoot || env.windir || "C:\\Windows";
+  const ps = path.join(root, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+  const enc = Buffer.from(HELPER, "utf16le").toString("base64"); // 따옴표 · 줄바꿈이 cmd 를 지나도 그대로
+  return {
+    cmd: path.join(root, "System32", "cmd.exe"),
+    args: [`/d /c start "" /min "${ps}" -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand ${enc}`],
+    env: { ...env, PTB_PID: String(appPid), PTB_DIR: path.dirname(appExe), PTB_SETUP: setupFile, PTB_EXE: appExe, PTB_LOG: log },
+  };
+}
+
 /** 열어도 되는 주소인가 — 이 저장소의 릴리스 페이지만 */
 const safeUrl = (u) => typeof u === "string" && u.startsWith(PAGE);
 
@@ -130,4 +184,4 @@ async function latest(current, timeoutMs = 10_000) {
   }
 }
 
-module.exports = { REPO, PAGE, DL, parse, newer, fromRelease, setupOf, safeUrl, latest, download };
+module.exports = { REPO, PAGE, DL, parse, newer, fromRelease, setupOf, safeUrl, latest, download, HELPER, helperSpawn };
