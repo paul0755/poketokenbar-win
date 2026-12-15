@@ -14,6 +14,7 @@
   let last = null; // 마지막 갱신
   let wallet = null; // 마지막으로 받은 지갑
   let market = null; // 마지막으로 받은 몰
+  let mallCode = null; // 🏰 몰을 불러온 길드 — 다른 데서(길드 화면 칩) 길드를 바꾸면 다시 불러온다
   let busy = false;
 
   const done = (r) => {
@@ -159,6 +160,7 @@
       return;
     }
     market = r;
+    mallCode = r.guild ? r.guild.code : null;
     $("mlGate").hidden = true;
     $("mlBody").hidden = false;
     renderMarket();
@@ -168,7 +170,7 @@
     const r = market;
     if (!r) return;
     const open = r.listings.filter((l) => l.state === "open" && !l.expired);
-    $("mlCount").textContent = `${open.length}마리`;
+    $("mlCount").textContent = `${r.guild ? `🏰 ${r.guild.name} · ` : ""}${open.length}마리`;
     $("mlList").innerHTML = open.length
       ? open.map((l) => {
         const canBuy = !l.mine && l.valid && wallet && wallet.balance >= l.price && !waitH();
@@ -255,6 +257,28 @@
   $("mlPrice").addEventListener("input", () => { $("mlPrice").dataset.auto = "0"; hint(); });
   $("mlRefresh").onclick = () => loadMarket();
 
+  /** 🏰 든 길드가 여럿이면 몰 위에 칩 — 지금 몰의 길드 · 다른 길드(누르면 그 길드로. 길드 화면 칩과 같아 홀 · 결투 · 레이드도 바뀐다) */
+  function renderGuilds() {
+    const g = last && last.guild;
+    const others = ((last && last.guilds) || []).filter((x) => !x.gone);
+    const el = $("mlGuilds");
+    el.hidden = !(g && others.length);
+    if (el.hidden) return;
+    el.innerHTML = `<button class="on${g.gone ? " gone" : ""}" data-cur title="지금 보는 길드의 몰">🏰 ${esc(g.name)}</button>` +
+      others.map((x) => `<button data-go="${esc(x.code)}" title="이 길드의 몰로 — 홀 · 길드원 결투 · 레이드도 이 길드로 바뀝니다">${esc(x.name)}</button>`).join("");
+  }
+  $("mlGuilds").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-go]");
+    if (!b || b.disabled || busy) return;
+    b.disabled = true;
+    const was = mallCode;
+    mallCode = b.dataset.go; // 바뀐 갱신(onStats)이 몰을 또 부르지 않게 — 여기서 부른다
+    const r = await window.ptb.guildSwitch(b.dataset.go);
+    b.disabled = false;
+    if (done(r)) await loadMarket();
+    else mallCode = was;
+  });
+
   $("mlPut").onclick = async () => {
     if (busy) return;
     if (!sure($("mlPut"), "정말 올리기?")) return;
@@ -286,7 +310,11 @@
   window.ptb.onStats((s) => {
     last = s;
     renderSell();
+    renderGuilds();
     if (market) renderPick();
+    // 🏰 길드 화면에서 보는 길드를 바꿨으면 몰도 그 길드 것으로
+    const code = s.guild && !s.guild.gone ? s.guild.code : null;
+    if (view === "mall" && !$("shMall").hidden && mallCode && code !== mallCode) { mallCode = code; loadMarket(); }
   });
 
   window.ptbMall = { open };

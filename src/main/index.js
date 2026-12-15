@@ -2492,7 +2492,7 @@ async function marketView() {
     };
   }));
   const sales = (r.sales || []).slice(0, 15).map((s) => ({ ...s, name: poke.describe(s.grown, s.line, poke.look(s)).name }));
-  return { ok: true, listings, sales, fee: r.fee, max: r.max };
+  return { ok: true, listings, sales, fee: r.fee, max: r.max, guild: { code: save.guild.code, name: save.guild.name } }; // 🏰 어느 길드의 몰인가
 }
 
 async function marketList({ id, price } = {}) {
