@@ -1,20 +1,40 @@
 /* 상점에 팔기 · 길드 몰 — mall.js. 상점 탭 위의 바꾸기 단추는 room.css 의 .rm-switch 를 같이 쓴다 */
 
 .ml-box { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 9px; }
+#mlGuilds { margin: 9px 0 0; } /* 🏰 길드 칩 — 코인 카드에 붙지 않게, 아래 매물과는 .ml-box 의 9px */
 .ml-box .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 12px; }
 .ml-box .hd span { margin-left: auto; font-size: 10.5px; color: var(--muted); }
 .ml-box .hd .mini2 { padding: 2px 8px; }
 .ml-box .note { margin-top: 2px; }
 
 /* 코인 지갑 */
-.ml-wallet { background: linear-gradient(135deg, #2b2616, #1c1e25); border: 1px solid #4a3a16; border-radius: 12px; padding: 11px 13px; }
-.ml-wallet .bal { display: flex; align-items: baseline; gap: 8px; }
+.ml-wallet { background: linear-gradient(135deg, #2b2616, #1c1e25); border: 1px solid #4a3a16; border-radius: 12px; padding: 12px 13px 11px; }
+.ml-wallet .bal { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ml-wallet .bal > div { display: flex; flex-direction: column; gap: 2px; }
 .ml-wallet .bal .lab { font-size: 10.5px; color: var(--muted); }
-.ml-wallet .bal b { font-size: 24px; font-weight: 800; color: var(--accent); letter-spacing: -0.5px; }
-.ml-wallet .acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-.ml-wallet .ex { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); margin-left: auto; }
-.ml-wallet .ex select { padding: 3px 5px; font: inherit; font-size: 11px; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 7px; }
-.ml-wallet .sub { margin-top: 6px; font-size: 10px; color: var(--dim); line-height: 1.5; }
+.ml-wallet .bal b { font-size: 24px; line-height: 1.1; font-weight: 800; color: var(--accent); letter-spacing: -0.5px; }
+.ml-ck { font: inherit; font-size: 11.5px; font-weight: 800; padding: 6px 12px; border-radius: 999px; border: 1px solid #6b5a1a; background: rgba(255, 203, 5, .14); color: var(--accent); cursor: pointer; }
+.ml-ck:not(:disabled):hover { background: rgba(255, 203, 5, .26); }
+.ml-ck.done { border-color: var(--line); background: transparent; color: var(--muted); cursor: default; }
+/* 사탕 ↔ 코인 — 두 칸(팔기 · 사기) */
+.ml-trade { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 10px; }
+.ml-trade .tr { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 9px 9px 8px; border-radius: 10px; background: rgba(0, 0, 0, .24); border: 1px solid rgba(255, 255, 255, .06); }
+.ml-trade .th { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 11.5px; }
+.ml-trade .th .left { font-size: 9.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; color: var(--muted); background: rgba(255, 255, 255, .06); white-space: nowrap; }
+.ml-trade .th .left.out { color: var(--dim); opacity: .7; }
+.ml-trade .tm { display: flex; align-items: center; justify-content: center; gap: 2px; padding: 5px 0; border-radius: 8px; background: rgba(255, 255, 255, .03); font-size: 12px; }
+.ml-trade .tm .it { display: inline-flex; align-items: center; gap: 4px; }
+.ml-trade .tm i { font-style: normal; color: var(--dim); margin: 0 6px; }
+.ml-trade .tm b { font-size: 13px; font-weight: 800; color: var(--accent); min-width: 16px; }
+.ml-trade select { padding: 2px 4px; font: inherit; font-size: 12px; font-weight: 700; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
+.ml-tb { width: 100%; padding: 6px 8px; border-radius: 8px; font: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer; }
+.ml-trade .sell .ml-tb { border: 1px solid #2f8a52; background: rgba(74, 222, 128, .12); color: var(--green); }
+.ml-trade .sell .ml-tb:not(:disabled):hover { background: rgba(74, 222, 128, .22); }
+.ml-trade .buy .ml-tb { border: 1px solid #6b5a1a; background: rgba(255, 203, 5, .13); color: var(--accent); }
+.ml-trade .buy .ml-tb:not(:disabled):hover { background: rgba(255, 203, 5, .24); }
+.ml-trade .ml-tb:disabled { border-color: var(--line); background: transparent; color: var(--dim); font-weight: 700; cursor: default; }
+.ml-wallet .sub { display: flex; flex-direction: column; gap: 2px; margin-top: 9px; font-size: 10px; color: var(--dim); line-height: 1.45; }
+.ml-wallet .sub .warn { color: var(--orange); }
 .ml-off { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
 
 /* 상점에 팔기 */
@@ -57,16 +77,42 @@
 .ml-card .t.t-ghost{background:#6b5a9b}.ml-card .t.t-dragon{background:#5a5ac4}.ml-card .t.t-dark{background:#5a4a44}
 .ml-card .t.t-steel{background:#8f9fb0;color:#14151a}.ml-card .t.t-fairy{background:#e79cd6;color:#14151a}
 
-.ml-find { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-.ml-find input { flex: 1; min-width: 0; padding: 6px 8px; font: inherit; font-size: 11px; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 8px; user-select: text; }
+/* 올리기 — 검색(오른쪽 안에 마리 수) · 고르기 · 가격 + 받을 돈 + 올리기 */
+.ml-find { position: relative; margin-bottom: 6px; }
+.ml-find input { width: 100%; box-sizing: border-box; padding: 7px 78px 7px 9px; font: inherit; font-size: 11px; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 8px; user-select: text; }
 .ml-find input:focus { outline: none; border-color: var(--accent); }
-.ml-find span { flex: none; font-size: 10.5px; color: var(--dim); white-space: nowrap; }
+.ml-find span { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font-size: 10px; color: var(--dim); white-space: nowrap; pointer-events: none; }
 .ml-find span.none { color: var(--orange, #f0a050); }
-.ml-put { display: flex; gap: 6px; }
-.ml-put select { flex: 1; min-width: 0; padding: 6px 7px; font: inherit; font-size: 11px; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 8px; }
-.ml-put input { width: 80px; padding: 6px 7px; font: inherit; font-size: 11px; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 8px; user-select: text; }
-.sale { display: flex; gap: 8px; padding: 4px 2px; border-top: 1px solid var(--line); font-size: 11px; }
-.sale:first-child { border-top: 0; }
-.sale span:first-child { flex: 1; font-weight: 700; }
-.sale span:nth-child(2) { color: var(--dim); }
-.sale b { color: var(--accent); }
+.ml-put { display: flex; flex-direction: column; gap: 6px; }
+.ml-put select { width: 100%; padding: 7px 8px; font: inherit; font-size: 11.5px; font-weight: 700; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.ml-put select:focus { outline: none; border-color: var(--accent); }
+.ml-pr { display: flex; align-items: center; gap: 8px; }
+.ml-price { display: flex; align-items: center; gap: 4px; padding: 0 8px; background: var(--card2); border: 1px solid var(--line); border-radius: 8px; cursor: text; }
+.ml-price:focus-within { border-color: var(--accent); }
+.ml-price input { width: 58px; padding: 6px 0; border: 0; background: transparent; font: inherit; font-size: 12.5px; font-weight: 800; color: var(--accent); outline: none; user-select: text; }
+.ml-price input::-webkit-inner-spin-button, .ml-price input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.ml-get { flex: 1; min-width: 0; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ml-get b { color: var(--green); }
+.ml-pb { flex: none; padding: 7px 14px; border-radius: 8px; border: 1px solid #6b5a1a; background: rgba(255, 203, 5, .14); color: var(--accent); font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.ml-pb:not(:disabled):hover { background: rgba(255, 203, 5, .26); }
+.ml-pb:disabled { border-color: var(--line); background: transparent; color: var(--dim); cursor: default; }
+#mlHint { margin-top: 6px; }
+/* 🧾 최근 거래 — 그림 · 이름 / 판 사람 → 산 사람 · 값 / 언제 */
+#mlSales { display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow-y: auto; padding-right: 2px; }
+#mlSales::-webkit-scrollbar { width: 6px; }
+#mlSales::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .12); border-radius: 99px; }
+.sale { display: flex; align-items: center; gap: 9px; padding: 5px 8px 5px 5px; border-radius: 9px; background: rgba(255, 255, 255, .025); border: 1px solid transparent; font-size: 11px; }
+.sale.me { border-color: rgba(255, 203, 5, .25); background: rgba(255, 203, 5, .05); }
+.sale .pic { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 8px; background: rgba(0, 0, 0, .25); }
+.sale .pic img { width: 30px; height: 30px; object-fit: contain; image-rendering: pixelated; }
+.sale .who { flex: 1; min-width: 0; }
+.sale .nm { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sale .nm .sh { font-style: normal; color: var(--accent); }
+.sale .tag { margin-left: 5px; padding: 1px 6px; border-radius: 999px; font-size: 9px; font-weight: 800; vertical-align: 1px; }
+.sale .tag.sold { background: rgba(74, 222, 128, .15); color: var(--green); }
+.sale .tag.bought { background: rgba(255, 203, 5, .15); color: var(--accent); }
+.sale .by { margin-top: 1px; font-size: 10px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sale .by i { font-style: normal; margin: 0 2px; }
+.sale .pr { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.sale .pr b { font-size: 12px; font-weight: 800; color: var(--accent); }
+.sale .pr span { font-size: 9.5px; color: var(--dim); }

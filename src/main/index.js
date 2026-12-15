@@ -2491,7 +2491,11 @@ async function marketView() {
       url: await url(d, "still"), animUrl: await url(d, "anim"),
     };
   }));
-  const sales = (r.sales || []).slice(0, 15).map((s) => ({ ...s, name: poke.describe(s.grown, s.line, poke.look(s)).name }));
+  const me = save.trainerName || "";
+  const sales = await Promise.all((r.sales || []).slice(0, 15).map(async (s) => {
+    const d = poke.describe(s.grown, s.line, poke.look(s));
+    return { ...s, name: d.name, url: await url(d, "still"), sold: Boolean(me) && s.seller === me, bought: Boolean(me) && s.buyer === me }; // 🧾 최근 거래 — 그림 · 내가 판/산 것
+  }));
   return { ok: true, listings, sales, fee: r.fee, max: r.max, guild: { code: save.guild.code, name: save.guild.name } }; // 🏰 어느 길드의 몰인가
 }
 

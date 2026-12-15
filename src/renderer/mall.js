@@ -71,28 +71,38 @@
       return;
     }
     const w = wallet;
+    const opts = (left) => [1, 2, 3, 4, 5].filter((n) => n <= Math.max(1, left)).map((n) => `<option value="${n}">${n}</option>`).join("");
+    const exWhy = w.exLeft <= 0 ? "오늘은 다 팔았어요" : w.candy < 1 ? "사탕이 없어요" : "";
+    // 잔액 + 출석 한 줄, 그 밑에 사탕 ↔ 코인 두 칸(왼쪽 팔기 · 오른쪽 사기) — 칸마다 오늘 남은 수 · 못 하면 왜인지
     $("mlWallet").innerHTML = `
-      <div class="bal"><span class="lab">코인</span><b>🪙 ${w.balance}</b></div>
-      <div class="acts">
-        <button class="mini2" id="mlCheckin" ${w.checkedIn ? "disabled" : ""}>${w.checkedIn ? "오늘 출석 ✓" : "출석 +🪙10"}</button>
-        <span class="ex">🍬
-          <select id="mlExN">${[1, 2, 3, 4, 5].filter((n) => n <= Math.max(1, w.exLeft)).map((n) => `<option value="${n}">${n}</option>`).join("")}</select>
-          → 🪙<span id="mlExGet">5</span>
-          <button class="mini2" id="mlEx" ${w.exLeft <= 0 || w.candy < 1 ? "disabled" : ""}>환전</button>
-        </span>
-        <span class="ex">🪙<span id="mlCbCost">${w.candyCoins}</span> →
-          🍬<select id="mlCbN">${[1, 2, 3, 4, 5].filter((n) => n <= Math.max(1, w.cbLeft)).map((n) => `<option value="${n}">${n}</option>`).join("")}</select>
-          <button class="mini2" id="mlCb" ${w.cbLeft <= 0 || w.balance < w.candyCoins ? "disabled" : ""}>사탕 사기</button>
-        </span>
+      <div class="bal"><div><span class="lab">내 코인</span><b>🪙 ${w.balance}</b></div>
+        <button class="ml-ck${w.checkedIn ? " done" : ""}" id="mlCheckin" ${w.checkedIn ? "disabled" : ""}>${w.checkedIn ? "✓ 오늘 출석" : "📅 출석 +🪙10"}</button></div>
+      <div class="ml-trade">
+        <div class="tr sell"><div class="th"><b>사탕 팔기</b><span class="left${w.exLeft ? "" : " out"}">오늘 ${w.exLeft}/5</span></div>
+          <div class="tm"><span class="it">🍬<select id="mlExN">${opts(w.exLeft)}</select></span><i>→</i><span class="it">🪙<b id="mlExGet">5</b></span></div>
+          <button class="ml-tb" id="mlEx" ${exWhy ? "disabled" : ""}>${exWhy || "코인으로 바꾸기"}</button></div>
+        <div class="tr buy"><div class="th"><b>사탕 사기</b><span class="left${w.cbLeft ? "" : " out"}">오늘 ${w.cbLeft}/5</span></div>
+          <div class="tm"><span class="it">🪙<b id="mlCbCost">${w.candyCoins}</b></span><i>→</i><span class="it">🍬<select id="mlCbN">${opts(w.cbLeft)}</select></span></div>
+          <button class="ml-tb" id="mlCb"></button></div>
       </div>
-      <div class="sub">사탕 → 코인은 하루 사탕 ${5}개까지(오늘 ${w.exLeft}개 남음 · 가진 사탕 🍬${w.candy}).
-        코인 → 사탕은 🍬1에 🪙${w.candyCoins}, 하루 5개까지(오늘 ${w.cbLeft}개 남음). 코인은 서버에 있어 PC 를 바꿔도 세이브만 있으면 그대로입니다.${
-        waitH() ? `<br>새 지갑이라 <b>${waitH()}시간 뒤</b>부터 몰에서 살 수 있습니다. 파는 건 바로 됩니다.` : ""}</div>`;
+      <div class="sub"><span>🍬 가진 사탕 ${w.candy}개 · 1개 = 🪙5에 팔고 🪙${w.candyCoins}에 사요</span><span>☁️ 코인은 서버에 있어 PC 를 바꿔도 세이브만 있으면 그대로예요</span>${
+        waitH() ? `<span class="warn">⏳ 새 지갑이라 <b>${waitH()}시간 뒤</b>부터 몰에서 살 수 있어요. 파는 건 바로 돼요</span>` : ""}</div>`;
+    buyState();
+  }
+
+  /** 사탕 사기 단추 — 고른 수만큼 살 코인이 있나 · 오늘 남았나 */
+  function buyState() {
+    const b = $("mlCb");
+    if (!b || !wallet) return;
+    const n = Number(($("mlCbN") || {}).value || 1);
+    const why = wallet.cbLeft <= 0 ? "오늘은 다 샀어요" : wallet.balance < wallet.candyCoins * n ? "🪙 코인이 모자라요" : "";
+    b.disabled = Boolean(why);
+    b.textContent = why || "사탕 사기";
   }
 
   $("mlWallet").addEventListener("change", (e) => {
     if (e.target.id === "mlExN") $("mlExGet").textContent = Number(e.target.value) * 5;
-    if (e.target.id === "mlCbN" && wallet) $("mlCbCost").textContent = Number(e.target.value) * wallet.candyCoins;
+    if (e.target.id === "mlCbN" && wallet) { $("mlCbCost").textContent = Number(e.target.value) * wallet.candyCoins; buyState(); }
   });
   $("mlWallet").addEventListener("click", async (e) => {
     const b = e.target.closest("button");
@@ -194,10 +204,24 @@
       }).join("")
       : '<div class="note">아직 올라온 포켓몬이 없습니다. 아래에서 첫 매물을 올려 보세요.</div>';
 
+    // 🧾 최근 거래 — 그림 · 이름 · 판 사람 → 산 사람 · 값 · 언제. 내가 판 · 산 것은 표시
+    const avg = r.sales.length ? Math.round(r.sales.reduce((a, s) => a + s.price, 0) / r.sales.length) : 0;
+    $("mlSalesN").textContent = r.sales.length ? `${r.sales.length}건 · 평균 🪙${avg}` : "";
     $("mlSales").innerHTML = r.sales.length
-      ? r.sales.map((s) => `<div class="sale"><span>${esc(s.name)}${s.shiny ? " ★" : ""}</span><span>${esc(s.seller)} → ${esc(s.buyer)}</span><b>🪙${s.price}</b></div>`).join("")
-      : '<div class="note">아직 거래가 없습니다.</div>';
+      ? r.sales.map((s) => `<div class="sale${s.sold || s.bought ? " me" : ""}">
+          <div class="pic">${s.url ? `<img src="${esc(s.url)}" alt="">` : ""}</div>
+          <div class="who"><div class="nm">${esc(s.name)}${s.shiny ? ' <i class="sh">★</i>' : ""}${s.sold ? '<span class="tag sold">내가 팜</span>' : s.bought ? '<span class="tag bought">내가 삼</span>' : ""}</div>
+            <div class="by">${esc(s.seller)} <i>→</i> ${esc(s.buyer)}</div></div>
+          <div class="pr"><b>🪙${s.price}</b>${s.at ? `<span>${ago(s.at)}</span>` : ""}</div>
+        </div>`).join("")
+      : '<div class="note">아직 거래가 없습니다. 첫 거래가 여기 남아요.</div>';
     renderPick();
+  }
+
+  /** 언제 — 방금 · n분 · n시간 · n일 전 */
+  function ago(t) {
+    const m = Math.floor((Date.now() - t) / 60_000);
+    return m < 1 ? "방금" : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`;
   }
 
   /* ---------------- 올릴 아이 찾기 — 이름 · 초성 · 도감 번호 · ★ 이로치 · 전설 ---------------- */
@@ -234,7 +258,7 @@
     $("mlPick").innerHTML = list.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}${m.nick && m.species ? ` (${esc(m.species)})` : ""}${m.shiny ? " ★" : ""} · ${m.profile ? "Lv." + m.profile.level : ""} · ${"★".repeat(m.stars)}</option>`).join("");
     if (list.some((m) => m.id === keep)) $("mlPick").value = keep;
     const n = $("mlFindN");
-    n.textContent = q.length ? (list.length ? `${list.length} / ${all.length}마리` : "찾는 아이가 없습니다") : `${all.length}마리`;
+    n.textContent = q.length ? `${list.length} / ${all.length}마리` : `${all.length}마리`; // 못 찾으면 0 · 주황(아래 💡 줄에서 말로)
     n.classList.toggle("none", Boolean(q.length && !list.length));
     $("mlPut").disabled = !list.length;
     if ($("mlPick").value !== keep) $("mlPrice").dataset.auto = "1"; // 고른 아이가 바뀌면 참고 가격도 다시
@@ -243,12 +267,17 @@
 
   function hint() {
     const m = last && (last.box || []).find((x) => x.id === $("mlPick").value);
-    if (!m) return void ($("mlHint").textContent = $("mlFind").value.trim() ? "찾는 아이가 없습니다 — 검색어를 바꿔 보세요." : "올릴 수 있는 아이가 없습니다.");
+    if (!m) {
+      $("mlGet").textContent = "";
+      return void ($("mlHint").textContent = $("mlFind").value.trim() ? "찾는 아이가 없습니다 — 검색어를 바꿔 보세요." : "올릴 수 있는 아이가 없습니다.");
+    }
     const same = market ? market.sales.filter((x) => x.name === (m.species || m.name)) : []; // 거래 기록은 종 이름
     const avg = same.length ? Math.round(same.reduce((a, x) => a + x.price, 0) / same.length) : null;
     const suggest = avg || Math.max(5, (m.sellPrice || 1) * 4);
     if (!$("mlPrice").value || $("mlPrice").dataset.auto === "1") { $("mlPrice").value = suggest; $("mlPrice").dataset.auto = "1"; }
-    $("mlHint").innerHTML = `참고 — 상점 판매가 🪙${m.sellPrice || 0}${avg ? ` · 최근 거래 평균 🪙${avg} (${same.length}건)` : " · 이 종은 아직 거래가 없습니다"}. 올리면 박스에서 빠지고, 팔리면 🪙${Math.max(0, ($("mlPrice").value | 0) - Math.floor(($("mlPrice").value | 0) * 0.05))}을 받습니다.`;
+    const p = $("mlPrice").value | 0;
+    $("mlGet").innerHTML = `팔리면 <b>🪙${Math.max(0, p - Math.floor(p * 0.05))}</b> 받아요`;
+    $("mlHint").innerHTML = `💡 상점 판매가 🪙${m.sellPrice || 0}${avg ? ` · 최근 거래 평균 🪙${avg} (${same.length}건)` : " · 이 종은 아직 거래가 없어요"} · 올리면 박스에서 빠져요`;
   }
 
   $("mlPick").addEventListener("change", () => { $("mlPrice").dataset.auto = "1"; hint(); });

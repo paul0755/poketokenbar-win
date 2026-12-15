@@ -966,18 +966,21 @@
         <div class="ml-box">
           <div class="hd"><b>📦 내 포켓몬 올리기</b><span>수수료 5% · 7일 · 5마리까지</span></div>
           <div class="ml-find">
-            <input id="mlFind" type="search" placeholder="🔍 이름 · 초성(ㅍㅋㅊ) · 도감 번호 · lv40 · ★ 이로치 · 전설" autocomplete="off" />
+            <input id="mlFind" type="search" placeholder="🔍 이름 · 초성(ㅍㅋㅊ) · 번호 · lv40 · ★ · 전설" title="이름 · 초성(ㅍㅋㅊ) · 도감 번호 · lv40 · ★ 이로치 · 전설" autocomplete="off" />
             <span id="mlFindN"></span>
           </div>
           <div class="ml-put">
             <select id="mlPick"></select>
-            <input id="mlPrice" type="number" min="1" max="9999" placeholder="가격" />
-            <button class="mini2" id="mlPut">🪙 올리기</button>
+            <div class="ml-pr">
+              <label class="ml-price" title="가격"><span>🪙</span><input id="mlPrice" type="number" min="1" max="9999" placeholder="가격" /></label>
+              <span class="ml-get" id="mlGet"></span>
+              <button class="ml-pb" id="mlPut">📦 올리기</button>
+            </div>
           </div>
           <div class="note" id="mlHint"></div>
         </div>
         <div class="ml-box">
-          <div class="hd"><b>🧾 최근 거래</b></div>
+          <div class="hd"><b>🧾 최근 거래</b><span id="mlSalesN"></span></div>
           <div id="mlSales"></div>
         </div>
       </div>
