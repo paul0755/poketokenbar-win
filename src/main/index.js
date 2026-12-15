@@ -6539,6 +6539,10 @@ app.whenReady().then(async () => {
   ipcMain.handle("wallet-checkin", () => walletCheckin());
   ipcMain.handle("quiz-answer", (_e, i) => quizAnswer(i));
   ipcMain.handle("quiz-stop", () => quizStop());
+  ipcMain.handle("quiz-day", (_e, day) => { // 🌱 잔디에서 고른 지난 날
+    const d = quiz.dayView(save, todayKey(), day);
+    return d ? { ok: true, day: d } : { ok: false, reason: "볼 수 없는 날입니다" };
+  });
   ipcMain.handle("wallet-exchange", (_e, n) => walletExchange(n));
   ipcMain.handle("wallet-buy-candy", (_e, n) => walletBuyCandy(n));
   ipcMain.handle("shop-sell", (_e, id) => shopSell(String(id || "")));

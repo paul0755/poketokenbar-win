@@ -10,7 +10,8 @@
  *
  * save.quiz = {
  *   day, picks[](그날 고른 보기들), stage(맞힌 문제 수), done, result("stop" | "clear" | "fail"), got(그날 받은 보상 글), paid(서버에서 코인을 받았나),
- *   right(맞힌 문제 수 누적), streak(첫 문제를 맞힌 연속 일수), best, last(첫 문제를 맞힌 마지막 날), log[{ d, picks, result }]
+ *   right(맞힌 문제 수 누적), streak(첫 문제를 맞힌 연속 일수), best, last(첫 문제를 맞힌 마지막 날), log[{ d, picks, result }],
+ *   hist{ "YYYY-MM-DD": { n(맞힌 문제 수), r(result), p(picks) } } — 🌱 잔디 · 그날 문제 다시 보기. 1년 남짓만 둔다
  * }
  */
 const BANK = require("./quiz.json");
@@ -19,6 +20,7 @@ const TIERS = ["easy", "mid", "hard"];
 const TIER_NAME = { easy: "쉬움", mid: "보통", hard: "어려움" };
 const EPOCH = Date.UTC(2024, 0, 1);
 const LOG_DAYS = 7; // 지난 문제 다시 보기
+const HIST_DAYS = 371; // 🌱 잔디 — 53주
 
 const dayNum = (key) => {
   const [y, m, d] = String(key).split("-").map(Number);
@@ -95,6 +97,39 @@ function settle(save, key) {
 
 function logDay(s) {
   s.log = [...s.log.filter((x) => x.d !== s.day), { d: s.day, picks: s.picks.slice(), result: s.result }].slice(-LOG_DAYS - 1);
+  if (!s.hist || typeof s.hist !== "object" || Array.isArray(s.hist)) s.hist = {};
+  s.hist[s.day] = { n: s.stage || 0, r: s.result, p: s.picks.slice() };
+  const keys = Object.keys(s.hist).sort();
+  for (const k of keys.slice(0, Math.max(0, keys.length - HIST_DAYS))) delete s.hist[k];
+}
+
+/** 끝난 날들 — hist, 없으면(잔디 전에 푼 날) log 에서. { day: { n, r, p } } */
+function histOf(save) {
+  const s = save.quiz || {};
+  const h = {};
+  for (const x of Array.isArray(s.log) ? s.log : []) {
+    if (!x || !x.d || !Array.isArray(x.picks)) continue;
+    h[x.d] = { n: x.result === "fail" ? Math.max(0, x.picks.length - 1) : x.picks.length, r: x.result || null, p: x.picks };
+  }
+  if (s.hist && typeof s.hist === "object") Object.assign(h, s.hist);
+  return h;
+}
+
+/** 지난 하루 — 날이 지났으니 정답을 보여 준다. 내가 고른 것이 있으면 같이 */
+function pastDay(day, m) {
+  const picks = m && Array.isArray(m.p) ? m.p : [];
+  return {
+    day, result: m ? m.r || null : null,
+    qs: dayQuestions(day).map((p, k) => ({ tierName: p.tierName, cat: p.cat, q: p.q, a: p.choices[p.answer], e: p.e, mine: k < picks.length ? p.choices[picks[k]] : null, ok: k < picks.length ? picks[k] === p.answer : null })),
+  };
+}
+
+/** 🌱 잔디에서 고른 지난 날 — 오늘보다 앞이고 1년 남짓 안쪽만. 아니면 null */
+function dayView(save, key, day) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day || ""))) return null;
+  const gap = dayNum(key) - dayNum(day);
+  if (!(gap >= 1 && gap <= HIST_DAYS) || keyOf(dayNum(day)) !== day) return null;
+  return pastDay(day, histOf(save)[day]);
 }
 
 /** 화면용 — 아직 안 푼 문제의 정답 · 해설은 보내지 않는다. 다음 문제는 분야 · 난이도만 */
@@ -113,17 +148,12 @@ function view(save, key, pots) {
   };
   // 지난 7일 — 날이 지났으니 정답을 보여 준다. 내가 고른 것이 있으면 같이
   const n = dayNum(key);
-  const mine = new Map(((save.quiz || {}).log || []).map((x) => [x.d, x]));
+  const h = histOf(save);
   out.past = [];
-  for (let d = 1; d <= LOG_DAYS; d++) {
-    const day = keyOf(n - d);
-    const m = mine.get(day);
-    const picks = m && Array.isArray(m.picks) ? m.picks : [];
-    out.past.push({
-      day, result: m ? m.result || null : null,
-      qs: dayQuestions(day).map((p, k) => ({ tierName: p.tierName, cat: p.cat, q: p.q, a: p.choices[p.answer], e: p.e, mine: k < picks.length ? p.choices[picks[k]] : null, ok: k < picks.length ? picks[k] === p.answer : null })),
-    });
-  }
+  for (let d = 1; d <= LOG_DAYS; d++) out.past.push(pastDay(keyOf(n - d), h[keyOf(n - d)]));
+  // 🌱 잔디 — [날, 맞힌 문제 수, 결과]. 오늘은 푸는 중이면 "now"
+  out.grass = Object.entries(h).filter(([d]) => n - dayNum(d) >= 1 && n - dayNum(d) <= HIST_DAYS).map(([d, v]) => [d, v.n || 0, v.r || null]);
+  if (s.picks.length) out.grass.push([key, s.stage || 0, s.done ? s.result : "now"]);
   return out;
 }
 
@@ -172,4 +202,4 @@ function stop(save, key) {
   return { stage: s.stage };
 }
 
-module.exports = { BANK, TIERS, TIER_NAME, questionFor, dayQuestions, view, answer, stop, settle, liveStreak, potAt, dayNum, keyOf };
+module.exports = { BANK, TIERS, TIER_NAME, HIST_DAYS, questionFor, dayQuestions, view, dayView, answer, stop, settle, liveStreak, potAt, dayNum, keyOf };

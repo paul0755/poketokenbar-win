@@ -28,7 +28,14 @@ nav button .qznav-dot[hidden] { display: none; }
 .qze { margin-top: 5px; font-size: 11.5px; line-height: 1.55; color: var(--text); background: rgba(0, 0, 0, .18); border-radius: 8px; padding: 7px 9px; }
 .qzfoot { margin-top: 8px; font-size: 10.5px; color: var(--dim); line-height: 1.5; }
 
-.qzpast { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; }
+.qzpast { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; padding: 6px 4px 10px 0; scrollbar-gutter: stable;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 16px), transparent 100%); } /* 위아래로 잘린 곳은 흐리게 */
+/* 지난 문제 스크롤 — 앱의 .scroll 처럼 가늘고 둥글게, 카드 보라에 맞춰 */
+.qzpast::-webkit-scrollbar { width: 6px; }
+.qzpast::-webkit-scrollbar-track { background: transparent; }
+.qzpast::-webkit-scrollbar-thumb { background: rgba(165, 140, 255, .22); border-radius: 99px; }
+.qzpast::-webkit-scrollbar-thumb:hover { background: rgba(165, 140, 255, .45); }
+.qzpast::-webkit-scrollbar-button { display: none; height: 0; }
 .qzp { padding: 7px 9px; border-radius: 9px; background: var(--card2); border: 1px solid var(--line); font-size: 11px; line-height: 1.5; }
 .qzpd { color: var(--muted); font-size: 10.5px; }
 .qzpd i { font-style: normal; margin-left: 4px; font-weight: 700; }
@@ -65,3 +72,31 @@ nav button .qznav-dot[hidden] { display: none; }
 .qzdb button:disabled { opacity: .5; cursor: default; }
 .qzpday { margin-top: 4px; font-size: 11px; font-weight: 800; color: var(--text); }
 .qzwait { margin-top: 5px; font-size: 11px; color: var(--orange); }
+
+/* 🌱 잔디 — GitHub 처럼 하루 한 칸(열 = 주, 일 → 토). 맞힌 문제 수만큼 진한 초록(GitHub 다크 색) */
+.qzgrass { margin-top: 12px; padding: 10px 10px 8px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0, 0, 0, .18); }
+.qzgh { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 7px; font-size: 10.5px; color: var(--muted); }
+.qzgh > b { font-size: 11.5px; color: var(--text); }
+.qzgh span b { color: #56d364; font-weight: 800; }
+.qzgbody { display: flex; gap: 5px; }
+.qzgw { display: grid; grid-template-rows: 12px repeat(7, 1fr); gap: 3px; flex: none; }
+.qzgw span { font-size: 8.5px; line-height: 1; color: var(--dim); align-self: center; }
+.qzgmain { flex: 1; min-width: 0; }
+.qzgm, .qzgg { display: grid; grid-template-columns: repeat(var(--w), 1fr); gap: 3px; }
+.qzgm { height: 12px; margin-bottom: 3px; }
+.qzgm span { font-size: 8.5px; line-height: 12px; color: var(--dim); white-space: nowrap; overflow: visible; min-width: 0; }
+.qzgg { grid-template-rows: repeat(7, auto); grid-auto-flow: column; }
+.qzg { display: block; aspect-ratio: 1; min-width: 0; padding: 0; border: 0; border-radius: 3px; background: #262838; outline: 1px solid rgba(255, 255, 255, .03); outline-offset: -1px; cursor: pointer; transition: transform .08s; }
+.qzg.g1 { background: #0e4429; }
+.qzg.g2 { background: #006d32; }
+.qzg.g3 { background: #39d353; }
+.qzg.gx { background: #33313f; }
+.qzg.blank { visibility: hidden; cursor: default; }
+.qzg:not(.blank):hover { transform: scale(1.25); outline: 1px solid rgba(255, 255, 255, .6); position: relative; z-index: 1; }
+.qzg.today { outline: 1.5px solid #a58cff; }
+.qzg.sel { outline: 2px solid #fff; position: relative; z-index: 1; }
+.qzgl { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 7px; font-size: 9.5px; color: var(--dim); }
+.qzglv { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.qzglv .qzg { width: 10px; height: 10px; cursor: default; }
+.qzglv .qzg:hover { transform: none; outline: 1px solid rgba(255, 255, 255, .03); }
+.qzall { align-self: flex-start; margin-top: 2px; }
