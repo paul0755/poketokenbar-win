@@ -180,6 +180,7 @@ function decode(code) {
     // 🔄 그 라인의 폼만 — 기술 검사(validate)가 폼의 기술로 보도록 먼저 붙인다
     if (typeof form !== "string" || !poke.LINES[line] || !forms.lineFits(poke.LINES[line].ids, form)) return { error: "말이 안 되는 값이 들어 있습니다 — 폼" };
     mon.form = form;
+    if (!forms.evoFits(mon)) return { error: "말이 안 되는 값이 들어 있습니다 — 성별과 진화" }; // 🌅 엘레이드는 수컷 · 눈여아는 암컷
   }
   if (moveSet) mon.moveSet = moveSet; // 💿 고른 기술(validate 가 거른다)
   if (forgot) mon.moveForgot = forgot; // 🗑 잊은 레벨업 기술
@@ -231,7 +232,8 @@ function validate(mon, grown) {
   const egg = new Set(base.egg || []);
   if (!Array.isArray(mon.eggMoves) || mon.eggMoves.length > 2 || !mon.eggMoves.every((id) => egg.has(id))) return "패시브스킬";
   // 기술머신은 라인의 어느 모습에서 배웠든 된다 — 진화 전에 배운 기술을 들고 간다
-  const tm = new Set(L.ids.filter(Boolean).flatMap((id) => (SPECIES[id] || {}).tm || []));
+  // 🌅 각성의돌로 갈린 아이는 그 종(엘레이드 · 눈여아)의 기술머신도
+  const tm = new Set(L.ids.filter(Boolean).flatMap((id) => [id, forms.evoDex(mon, id)]).flatMap((id) => (SPECIES[id] || {}).tm || []));
   if (!Array.isArray(mon.tmMoves) || mon.tmMoves.length > 100 || !mon.tmMoves.every((id) => tm.has(id))) return "기술머신";
   // 🗑 잊은 기술 — 그 아이가 배웠던 레벨업 기술만
   if (mon.moveForgot != null) {

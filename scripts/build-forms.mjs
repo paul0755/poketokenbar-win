@@ -1,6 +1,7 @@
 /**
  * 🔄 폼 체인지 — 로토무 5폼 · 토네로스 · 볼트로스 · 랜드로스 영물폼 · 블랙 · 화이트 큐레무 · 스카이폼 쉐이미 · 오리진폼 기라티나 · 디아루가 · 펄기아를
  * src/main/species.json 에 폼 번호(10008 …)로 더하고, 없는 기술(얼음볼트 · 콜드플레어)을 moves.json 에 더한다.
+ * 🌅 각성의돌로 갈리는 엘레이드(475) · 눈여아(478)도 제 번호로 더한다(없는 특성은 abilities.json 에).
  * 폼의 이름 · 도구 · 전용 기술 같은 규칙은 src/main/forms.js 에 있다 — 이 스크립트는 데이터만 만든다.
  *
  * ── 어떻게 만드나 ──
@@ -92,6 +93,47 @@ for (const id of FORM_IDS) {
   if (fc.length) console.log(`   form-change ${fc.join(",")}`);
 }
 
+// 🌅 각성의돌 진화 — 엘레이드 · 눈여아. 폼이 아니라 제 도감 번호가 있는 종이지만, 라인(lines.json)은 한 줄이라
+// 가디안 · 얼음귀신 자리를 forms.js 의 진화 갈래(evo)로 바꿔 쓴다. 데이터는 build-profiles.mjs 와 같은 꼴(블랙 · 화이트 기술표)
+const EVO_IDS = [475, 478];
+const ABILITIES_FILE = path.join(OUT, "abilities.json");
+const ABILITIES = JSON.parse(fs.readFileSync(ABILITIES_FILE, "utf8"));
+for (const dex of EVO_IDS) {
+  const p = await getJson(`https://pokeapi.co/api/v2/pokemon/${dex}`);
+  const s = await getJson(`https://pokeapi.co/api/v2/pokemon-species/${dex}`);
+  const lv = new Map();
+  const tm = new Set();
+  for (const m of p.moves) {
+    for (const d of m.version_group_details) {
+      if (d.version_group.name !== BW) continue;
+      const id = idOf(m.move.url);
+      const how = d.move_learn_method.name;
+      if (how === "machine") tm.add(id);
+      else if (how === "level-up") { const at = d.level_learned_at || 1; if (!lv.has(id) || lv.get(id) > at) lv.set(id, at); }
+    }
+  }
+  for (const id of [...lv.keys(), ...tm]) if (!MOVES[id]) needMoves.add(id);
+  const abilities = p.abilities.sort((a, b) => a.slot - b.slot).map((a) => ({ id: idOf(a.ability.url), hidden: Boolean(a.is_hidden) }));
+  for (const { id } of abilities) {
+    if (ABILITIES[id]) continue;
+    const a = await getJson(`https://pokeapi.co/api/v2/ability/${id}`);
+    const txt = (a.flavor_text_entries || []).find((e) => e.language && e.language.name === "ko");
+    ABILITIES[id] = { n: ko(a.names, a.name), d: txt ? txt.flavor_text.replace(/\s+/g, " ") : null };
+    console.log(`특성 ${id} ${ABILITIES[id].n}`);
+  }
+  SPECIES[dex] = {
+    dex,
+    types: p.types.sort((a, b) => a.slot - b.slot).map((t) => idOf(t.type.url)),
+    base: ORDER.map((k) => (p.stats.find((x) => x.stat.name === k) || {}).base_stat || 0),
+    abilities,
+    genderRate: typeof s.gender_rate === "number" ? s.gender_rate : -1,
+    moves: [...lv.entries()].sort((a, b) => a[1] - b[1] || a[0] - b[0]),
+    egg: [],
+    tm: [...tm].sort((a, b) => a - b),
+  };
+  console.log(`${dex} ${ko(s.names, p.name)} 레벨업 ${lv.size} · 기술머신 ${tm.size} · 특성 ${abilities.map((a) => a.id).join(",")}`);
+}
+
 // 없는 기술 — build-profiles.mjs 와 같은 꼴로
 for (const id of needMoves) {
   const m = await getJson(`https://pokeapi.co/api/v2/move/${id}`);
@@ -113,4 +155,5 @@ for (const id of needMoves) {
 
 fs.writeFileSync(speciesFile, JSON.stringify(SPECIES), "utf8");
 fs.writeFileSync(movesFile, JSON.stringify(MOVES), "utf8");
-console.log("species.json · moves.json 을 썼습니다");
+fs.writeFileSync(ABILITIES_FILE, JSON.stringify(ABILITIES), "utf8");
+console.log("species.json · moves.json · abilities.json 을 썼습니다");

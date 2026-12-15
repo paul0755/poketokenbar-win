@@ -339,7 +339,9 @@ function evolutionTree(lineIndex, total, opts = {}) {
   const nodes = [];
 
   for (let i = 1; i < S.length; i++) {
-    const dexId = L.ids[i];
+    const ev = formOf(L.ids[i], opts); // 🌅 각성의돌로 갈린 아이는 진화 줄에도 엘레이드 · 눈여아로(폼 체인지는 원래 모습 그대로)
+    const evo = ev && ev.evo ? ev : null;
+    const dexId = evo ? evo.id : L.ids[i];
     const isShiny = S[i].key === "master" && !opts.plain;
     const prev = nodes[nodes.length - 1];
     if (prev && prev.dexId === dexId && S[i].key !== "master") { // 마스터는 빛가림돌로 같은 색이어도 따로 세운다
@@ -348,7 +350,7 @@ function evolutionTree(lineIndex, total, opts = {}) {
       continue;
     }
     nodes.push({
-      name: L.names[i],
+      name: evo ? evo.name : L.names[i],
       dexId,
       isShiny,
       at: S[i].at,

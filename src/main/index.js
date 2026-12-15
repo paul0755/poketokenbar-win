@@ -1251,7 +1251,26 @@ function guildBenchCodes() {
 /** 이 모습을 만났나 — 디지털 월드는 길마다 지나온 모습을 모아서(같은 디지몬이 여러 길에 있다) */
 function seenTest() {
   const ids = poke.seenIds ? poke.seenIds(save.maxStage) : null;
-  return (sp) => (ids ? ids.has(sp.dexId) : (save.maxStage[sp.line] ?? -1) >= sp.stage);
+  const evo = ids ? null : evoSeen();
+  return (sp) => (ids ? ids.has(sp.dexId) : sp.evo ? evo.has(sp.dexId) : (save.maxStage[sp.line] ?? -1) >= sp.stage);
+}
+
+/**
+ * 🌅 만난 진화 갈래(엘레이드 · 눈여아) 번호 — 그 모습까지 키운 아이가 박스에 있거나 그 모습으로 졸업했으면.
+ * 한 번 만나면 save.evoSeen 에 남긴다(놓아줘도 도감은 그대로)
+ */
+function evoSeen() {
+  const seen = new Set(save.evoSeen || []);
+  const n = seen.size;
+  for (const m of save.box || []) {
+    if (!m || !m.form || isEggMon(m)) continue;
+    const d = poke.describe(box.effOf(m, growthSpeed()), m.line, poke.look(m));
+    const f = forms.byId(d.dexId);
+    if (f && f.evo) seen.add(f.id);
+  }
+  for (const g of save.graduated || []) { const f = forms.byId(g.dexId); if (f && f.evo) seen.add(f.id); }
+  if (seen.size !== n) save.evoSeen = [...seen]; // 다음 저장 때 같이 남는다
+  return seen;
 }
 
 const dexCount = () => ({
@@ -2778,7 +2797,7 @@ function slotsOf(m) {
   const L = poke.LINES[m.line];
   if (!L || !L.ids) return [];
   const dex = L.ids[poke.stageFor(box.effOf(m, growthSpeed()))] || L.ids[1];
-  return profile.abilitySlots(m.line, dex); // 진화해도 같은 종류의 칸 — 결투 · 상세와 같은 칸
+  return profile.abilitySlots(m.line, forms.evoDex(m, dex)); // 진화해도 같은 종류의 칸 — 결투 · 상세와 같은 칸(🌅 엘레이드 · 눈여아는 제 특성)
 }
 
 /**
@@ -3693,6 +3712,8 @@ function fusePartners(kyurem) {
 function formBox(m, d) {
   if (world.isDigimon || d.stage.key === "egg") return null;
   const dex = d.dex || d.dexId;
+  const evo = forms.evoFrom(dex);
+  if (evo.length) return evoBox(m, d, evo);
   if (!forms.hasForms(dex)) return null;
   const tool = forms.toolFor(dex);
   const out = { tool: { id: tool.id, name: tool.name, icon: tool.icon }, have: toolHave(tool.id), cur: d.form || null, name: d.name };
@@ -3713,14 +3734,62 @@ function formBox(m, d) {
   return out;
 }
 
+/**
+ * 🌅 각성의돌 칸 — 진화 전 모습(랄토스 · 킬리아 · 눈꼬마)일 때. 갈래마다 성별이 맞나(ok) · 이미 골랐나(on).
+ * 원래 진화형 이름(base)은 그 자리(f.dex)의 이름 — 성별이 안 맞으면 원래대로 그리 자란다고 알려 준다
+ */
+function evoBox(m, d, evo) {
+  const tool = forms.TOOLS["dawn-stone"];
+  const L = poke.LINES[m.line] || { ids: [], names: [] };
+  return {
+    tool: { id: tool.id, name: tool.name, icon: tool.icon }, have: toolHave(tool.id), cur: m.form || null, name: d.name,
+    evo: evo.map((f) => {
+      const base = L.names[L.ids.indexOf(f.dex)] || "";
+      return { key: f.key, name: f.name, nameTo: ro(f.name), gender: f.gender, base, baseTo: ro(base), ok: m.gender === f.gender, on: m.form === f.key }; // nameTo · baseTo — "엘레이드로" · "가디안으로"
+    }),
+    gender: m.gender || "무성",
+  };
+}
+
+/** "엘레이드로" · "곰두리로" — 받침이 없거나 ㄹ 받침이면 "로", 아니면 "으로" */
+const ro = (w) => {
+  const c = String(w).charCodeAt(String(w).length - 1) - 0xac00;
+  if (c < 0 || c > 11171) return `${w}(으)로`;
+  return w + (c % 28 && c % 28 !== 8 ? "으로" : "로");
+};
+
+/** 🌅 각성의돌 쓰기 — 맞는 성별의 진화 전 모습에만. 되돌릴 수 없다(원작도 진화는 한 번) */
+function evoSet(m, f) {
+  const tool = forms.TOOLS[f.tool];
+  if (!toolHave(tool.id)) return { ok: false, reason: `${battle.josa(tool.name, "이가")} 없습니다. 상점에서 살 수 있습니다` };
+  if (inDuel(m.id)) return { ok: false, reason: "결투 중에는 쓸 수 없습니다" };
+  const now = poke.describe(box.effOf(m, growthSpeed()), m.line, poke.look(m)).name;
+  if (m.form === f.key) return { ok: true, message: `이미 ${ro(f.name)} 진화할 아이입니다` };
+  if (m.form) return { ok: false, reason: "이미 각성의돌을 쓴 아이입니다" };
+  if (m.gender !== f.gender) return { ok: false, reason: `${f.gender}만 ${ro(f.name)} 진화합니다 — ${battle.josa(m.nick || now, "은는")} ${m.gender || "무성"}입니다` };
+  m.form = f.key;
+  writeSave();
+  syncPets();
+  refresh(true);
+  const L = poke.LINES[m.line];
+  const was = L ? L.names[L.ids.indexOf(f.dex)] : "";
+  return { ok: true, message: `${tool.icon} ${m.nick || now}에게 ${battle.josa(tool.name, "을를")} 썼습니다 — ${was ? battle.josa(was, "이가") + " 될 자리에서 " : ""}${ro(f.name)} 진화합니다` };
+}
+
 /** 🔄 폼 바꾸기 — 📖 로토무 카탈로그 · 🪞 비추는거울. key 가 "" 이면 원래 모습 */
 function formSet(id, key) {
   if (world.isDigimon) return { ok: false, reason: "디지털 월드에는 폼 체인지가 없습니다" };
   const m = box.find(save.box, id);
   if (!m) return { ok: false, reason: "없는 아이입니다" };
   const dex = baseDexOf(m);
+  const ev = dex ? forms.evoFrom(dex) : [];
+  if (ev.length) {
+    // 🌅 각성의돌 — 고른 갈래로. 원래대로("")는 없다
+    const f = ev.find((x) => x.key === key);
+    return f ? evoSet(m, f) : { ok: false, reason: m.form ? "각성의돌로 정한 진화는 되돌릴 수 없습니다" : "없는 진화입니다" };
+  }
   const tool = dex ? forms.toolFor(dex) : null;
-  if (!tool || tool.id === "dna-splicers") return { ok: false, reason: "이 아이는 폼을 바꿀 수 없습니다" };
+  if (!tool || tool.id === "dna-splicers" || tool.evo) return { ok: false, reason: "이 아이는 폼을 바꿀 수 없습니다" };
   if (!toolHave(tool.id)) return { ok: false, reason: `${battle.josa(tool.name, "이가")} 없습니다. 상점에서 살 수 있습니다` };
   const f = key ? forms.find(dex, key) : null;
   if (key && !f) return { ok: false, reason: "없는 폼입니다" };
@@ -3792,7 +3861,7 @@ function toolShop() {
   const c = candy();
   const cost = priceOf(forms.TOOL_PRICE);
   return Object.values(forms.TOOLS).filter((t) => t.dex.some((d) => dexes.has(d)) || toolHave(t.id)).map((t) => ({
-    id: "tool-" + t.id, name: t.name, icon: t.icon, desc: t.desc + " — 한 번 사면 계속 씁니다. 박스 › 상세의 🔄 폼에서",
+    id: "tool-" + t.id, name: t.name, icon: t.icon, desc: t.desc + ` — 한 번 사면 계속 씁니다. 박스 › 상세의 ${t.evo ? "🌅 진화" : "🔄 폼"}에서`,
     cost, owned: toolHave(t.id), afford: c.left >= cost,
   }));
 }
@@ -3809,7 +3878,7 @@ function buyTool(itemId) {
   writeSave();
   refresh(true);
   pushShop();
-  return { ok: true, message: `${t.icon} ${battle.josa(t.name, "을를")} 샀습니다 — 박스 › 상세의 🔄 폼에서 쓰세요` };
+  return { ok: true, message: `${t.icon} ${battle.josa(t.name, "을를")} 샀습니다 — 박스 › 상세의 ${t.evo ? "🌅 진화" : "🔄 폼"}에서 쓰세요` };
 }
 
 /** 💎 상점에 늘어놓을 메가스톤 — 박스에 있는 라인의 것만, 도감 번호 순 */
@@ -4573,6 +4642,10 @@ function dexSpecies() {
     for (const [dexId, st] of firstStage) {
       out.push({ dexId, line, stage: st, name: L.names[st] });
     }
+    // 🌅 각성의돌 진화(엘레이드 · 눈여아) — 라인에는 없지만 제 도감 번호가 있다. 그 갈래로 그 자리까지 키웠을 때 만난 것으로
+    for (const f of forms.FORMS) {
+      if (f.evo && firstStage.has(f.dex)) out.push({ dexId: f.id, line, stage: firstStage.get(f.dex), name: f.name, evo: f.key });
+    }
   });
   // 도감 번호 순. 라인 순으로 두면 같은 번호가 흩어져 훑을 수가 없다.
   out.sort((a, b) => a.dexId - b.dexId);
@@ -4591,11 +4664,12 @@ async function buildDex() {
   for (const m of save.box) {
     if (!onDesk.has(m.id)) continue;
     const L = poke.LINES[m.line];
-    if (L) petDex.add(L.ids[poke.stageFor(box.effOf(m, growthSpeed()), m.line)]);
+    if (L) { const d0 = L.ids[poke.stageFor(box.effOf(m, growthSpeed()), m.line)]; petDex.add(d0 && forms.evoDex(m, d0)); } // 🌅 엘레이드 · 눈여아는 제 칸
   }
 
   const list = dexSpecies();
   const isSeen = seenTest();
+  const evoOwned = new Set(world.isDigimon ? [] : save.box.filter((m) => m.form && !isEggMon(m)).map((m) => poke.describe(box.effOf(m, growthSpeed()), m.line, poke.look(m)).dexId));
   // 🦖 디지털 월드는 같은 디지몬이 여러 길에 있다 — "보유"는 길이 아니라 지금 박스의 모습 · 졸업한 모습으로
   const ownedIds = world.isDigimon
     ? new Set([...save.box.map((m) => poke.describe(box.effOf(m, growthSpeed()), m.line).dexId), ...save.graduated.map((g) => (forms.byId(g.dexId) || {}).dex || g.dexId)]) // 🔄 폼으로 졸업했어도 원래 번호
@@ -4617,7 +4691,7 @@ async function buildDex() {
         stars: r.stars,
         label: r.label,
         graduated: gradCount.get(sp.line) ?? 0,
-        owned: ownedIds ? ownedIds.has(sp.dexId) : owned.has(sp.line),
+        owned: ownedIds ? ownedIds.has(sp.dexId) : sp.evo ? evoOwned.has(sp.dexId) : owned.has(sp.line), // 🌅 엘레이드 · 눈여아는 그 모습인 아이
         isPet: petDex.has(sp.dexId),
         mega: world.isDigimon ? null : mega.formsOf(sp.dexId).map((f) => f.name), // 💎 메가진화하는 종
         url: p ? pathToFileURL(p).href : null,

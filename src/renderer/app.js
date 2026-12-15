@@ -864,6 +864,7 @@ function profileHtml(p, m = {}, bag = [], stones = 0, shades = 0) {
 function formHtml(m) {
   const f = m.form;
   if (!f) return "";
+  if (f.evo) return evoHtml(m, f);
   const head = `<h5>🔄 폼 — ${f.tool.icon} ${f.tool.name}</h5>`;
   if (!f.have) return head + `<div class="meta">상점에서 <b>${f.tool.icon} ${f.tool.name}</b>${eul(f.tool.name).slice(f.tool.name.length)} 사면 모습을 바꿀 수 있습니다. 한 번 사면 계속 씁니다.</div>`;
   if (f.opts) {
@@ -881,6 +882,21 @@ function formHtml(m) {
   }
   return head + `<div class="meta">합체한 아이는 박스에서 빠져 큐레무 안에 들어갑니다. 분리하면 그대로 돌아옵니다.</div>
     <div class="feed">${f.partners.map((x) => `<button data-formfuse="${m.id}" data-partner="${x.id}">🧬 ${escH(x.name)}와(과) 합체 → ${x.form}</button>`).join("")}</div>`;
+}
+
+/** 🌅 각성의돌 칸 — 진화 전 모습(랄토스 · 킬리아 · 눈꼬마). 고르면 되돌릴 수 없다 */
+function evoHtml(m, f) {
+  const head = `<h5>🌅 진화 — ${f.tool.icon} ${f.tool.name}</h5>`;
+  const on = f.evo.find((o) => o.on);
+  if (on) return head + `<div class="meta">${f.tool.icon} ${f.tool.name}을 썼습니다 — 진화할 때 ${escH(on.base)} 대신 <b>${escH(on.name)}</b>가 됩니다.</div>`;
+  const rule = f.evo.map((o) => `${o.gender} → <b>${escH(o.name)}</b>`).join(" · ");
+  const ok = f.evo.filter((o) => o.ok);
+  if (!ok.length) {
+    return head + `<div class="meta">${rule}. 이 아이는 ${escH(f.gender)}이라 원래대로 ${f.evo.map((o) => escH(o.baseTo)).join(" · ")} 자랍니다.</div>`;
+  }
+  if (!f.have) return head + `<div class="meta">${rule}. 상점에서 <b>${f.tool.icon} ${f.tool.name}</b>을 사면 쓸 수 있습니다. 한 번 사면 계속 씁니다.</div>`;
+  return head + `<div class="meta">${rule}. 쓰면 진화할 때 ${ok.map((o) => escH(o.base)).join(" · ")} 대신 그 모습이 됩니다 — <b>되돌릴 수 없습니다</b>.</div>
+    <div class="feed">${ok.map((o) => `<button data-formset="${m.id}" data-key="${o.key}" data-evo="${escH(o.name)}">${f.tool.icon} ${escH(o.nameTo)} 진화하게</button>`).join("")}</div>`;
 }
 
 $("boxList").addEventListener("click", async (e) => {
@@ -1047,6 +1063,14 @@ $("boxList").addEventListener("click", async (e) => {
   // 🔄 폼 바꾸기 · 🧬 합체 · 분리
   const fmb = e.target.closest("button[data-formset], button[data-formfuse], button[data-formsplit]");
   if (fmb) {
+    // 🌅 각성의돌은 되돌릴 수 없다 — 놓아주기처럼 한 번 더 누르게
+    if (fmb.dataset.evo && fmb.dataset.sure !== "1") {
+      const was = fmb.textContent;
+      fmb.dataset.sure = "1";
+      fmb.textContent = "정말? 되돌릴 수 없습니다";
+      setTimeout(() => { if (fmb.isConnected) { fmb.dataset.sure = ""; fmb.textContent = was; } }, 3000);
+      return;
+    }
     fmb.disabled = true;
     const d = fmb.dataset;
     const r = d.formset != null

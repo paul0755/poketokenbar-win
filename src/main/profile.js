@@ -244,7 +244,8 @@ function levelPool(mon, grown) {
   const stage = poke.stageFor(grown);
   const level = lvOf(mon, grown);
   // 🔄 폼이면 지금 폼의 기술(블랙큐레무 — 크로스썬더 · 프리즈볼트)도
-  for (const dexId of new Set([...line.ids.slice(1, stage + 1), curDex(mon, grown)])) {
+  // 🌅 각성의돌로 갈린 아이(엘레이드 · 눈여아)는 가디안 · 얼음귀신 자리의 기술 대신 제 기술
+  for (const dexId of new Set([...line.ids.slice(1, stage + 1).map((d) => (d ? forms.evoDex(mon, d) : d)), curDex(mon, grown)])) {
     for (const [id, at] of (SPECIES[dexId] || {}).moves || []) {
       if (at <= level && MOVES[id] && !(lv.has(id) && lv.get(id) <= at)) lv.set(id, at);
     }

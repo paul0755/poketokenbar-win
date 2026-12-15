@@ -12,6 +12,11 @@
  *   💠 백금옥         — 기라티나 어나더폼 ↔ 오리진폼(원작은 지니면 바뀐다 — 여기선 지닌 물건 칸을 쓰지 않는다)
  *   💎 큰금강옥 · ⚪ 큰백옥 — 디아루가 · 펄기아 ↔ 오리진폼(레전드 아르세우스)
  *
+ * 🌅 각성의돌 — 성별로 갈리는 진화(evo). 원작처럼 수컷 킬리아 → 엘레이드, 암컷 눈꼬마 → 눈여아.
+ *   이 앱의 라인은 한 줄이라(랄토스 → 킬리아 → 가디안) 갈래를 폼처럼 mon.form 으로 둔다 — 가디안 · 얼음귀신 자리(dex)가
+ *   엘레이드 · 눈여아(id, 제 도감 번호)로 바뀐다. 토큰으로 자라니 돌은 진화 전 모습(from)에 쓰고, 그 자리에 닿을 때 갈린다.
+ *   맞는 성별에만 쓸 수 있고 되돌릴 수 없다. 🔄 폼 칸 · 폼 고르기(byDex · hasForms)에는 나오지 않는다
+ *
  * ── 데이터 ──
  * 폼은 species.json 에 폼 번호(PokéAPI 의 10008 …)로 들어 있다(scripts/build-forms.mjs) — 타입 · 종족값 · 특성 · 레벨업 기술.
  * 기술머신 · 알기술은 원래 종 것 그대로다. 그림도 폼 번호로 받는다.
@@ -36,6 +41,9 @@ const FORMS = [
   { dex: 484, key: "origin", id: 10246, name: "펄기아(오리진폼)", short: "오리진폼", tool: "lustrous-globe" },
   { dex: 646, key: "black", id: 10022, name: "블랙큐레무", short: "블랙", tool: "dna-splicers", partner: 644 },
   { dex: 646, key: "white", id: 10023, name: "화이트큐레무", short: "화이트", tool: "dna-splicers", partner: 643 },
+  // 🌅 진화 갈래 — 폼 번호가 아니라 제 도감 번호
+  { dex: 282, key: "gallade", id: 475, name: "엘레이드", short: "엘레이드", tool: "dawn-stone", evo: true, from: [280, 281], gender: "수컷" },
+  { dex: 362, key: "froslass", id: 478, name: "눈여아", short: "눈여아", tool: "dawn-stone", evo: true, from: [361], gender: "암컷" },
 ];
 
 /** 원래 모습의 이름(폼 고르기 단추) — 원작 표기 */
@@ -50,17 +58,18 @@ const TOOLS = {
   "adamant-crystal": { id: "adamant-crystal", name: "큰금강옥", icon: "💎", dex: [483], desc: "디아루가를 원래 모습 ↔ 오리진폼으로" },
   "lustrous-globe": { id: "lustrous-globe", name: "큰백옥", icon: "⚪", dex: [484], desc: "펄기아를 원래 모습 ↔ 오리진폼으로" },
   "dna-splicers": { id: "dna-splicers", name: "유전자쐐기", icon: "🧬", dex: [646], desc: "큐레무를 제크로무와 합체해 블랙큐레무, 레시라무와 합체해 화이트큐레무로" },
+  "dawn-stone": { id: "dawn-stone", name: "각성의돌", icon: "🌅", dex: [280, 281, 361], evo: true, desc: "수컷 랄토스 · 킬리아는 엘레이드로, 암컷 눈꼬마는 눈여아로 진화하게" },
 };
 const TOOL_PRICE = 10; // 🍬 — 메가스톤과 같다. 한 번만 산다
 
 const BY_ID = new Map(FORMS.map((f) => [f.id, f]));
-const byDex = (dex) => FORMS.filter((f) => f.dex === Number(dex));
+const byDex = (dex) => FORMS.filter((f) => f.dex === Number(dex) && !f.evo);
 /** 이 모습(dexId)의 이 폼 — 없으면 null */
 const find = (dex, key) => FORMS.find((f) => f.dex === Number(dex) && f.key === key) || null;
 /** 폼 번호 → 폼(그림 · 결투에서 원래 도감 번호가 필요할 때) */
 const byId = (id) => BY_ID.get(Number(id)) || null;
 /** 폼이 있는 종인가 */
-const hasForms = (dex) => FORMS.some((f) => f.dex === Number(dex));
+const hasForms = (dex) => FORMS.some((f) => f.dex === Number(dex) && !f.evo);
 /** 그 종을 바꾸는 도구 */
 const toolFor = (dex) => Object.values(TOOLS).find((t) => t.dex.includes(Number(dex))) || null;
 
@@ -73,10 +82,19 @@ const dexFor = (mon, dex) => {
 };
 /** 폼 열쇠가 그 라인(ids)에 맞나 — 친선 · 교환 코드를 받을 때 */
 const lineFits = (ids, key) => (ids || []).some((d) => d && find(d, key));
+/** 🌅 이 모습(진화 전 dex)에서 각성의돌로 고를 수 있는 진화 갈래 */
+const evoFrom = (dex) => FORMS.filter((f) => f.evo && f.from.includes(Number(dex)));
+/** 🌅 라인의 이 자리(dex)가 이 아이에겐 어떤 종인가 — 진화 갈래면 그 종(엘레이드 …), 아니면 그대로. 폼 체인지는 보지 않는다 */
+const evoDex = (mon, dex) => {
+  const f = formOf(mon, dex);
+  return f && f.evo ? f.id : dex;
+};
+/** 🌅 진화 갈래가 성별에 맞나 — 아니면(친선 코드를 고쳐 쓴 것) false */
+const evoFits = (mon) => !FORMS.some((f) => f.evo && f.key === (mon && mon.form) && f.gender !== mon.gender);
 /** 로토무 폼의 전용 기술(늘 쓴다) — 없으면 null */
 const moveOf = (mon, dex) => {
   const f = formOf(mon, dex);
   return f && f.move ? f.move : null;
 };
 
-module.exports = { FORMS, TOOLS, TOOL_PRICE, BASE_NAME, byDex, find, byId, hasForms, toolFor, formOf, dexFor, lineFits, moveOf };
+module.exports = { FORMS, TOOLS, TOOL_PRICE, BASE_NAME, byDex, find, byId, hasForms, toolFor, formOf, dexFor, lineFits, moveOf, evoFrom, evoDex, evoFits };
