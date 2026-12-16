@@ -544,7 +544,7 @@ function renderBox(s) {
         (m.stone ? '<span class="tag st" title="변하지않는돌을 지니고 있다">🪨</span>' : "") +
         (m.shade ? '<span class="tag st" title="빛가림돌을 지니고 있다 — 졸업해도 원래 색">🌑</span>' : "") +
         (m.profile && m.profile.moveNew ? `<span class="tag mvn" title="새로 배운 기술 ${m.profile.moveNew}개 — 상세 › 💿 기술 관리에서 넣는다">💿NEW</span>` : "") +
-        (m.mega && m.mega.id ? `<span class="tag st" title="${eul(m.mega.stone)} 지니고 있다${m.mega.perm ? " — 마스터라 늘 " + m.mega.form : m.mega.ready ? " — 결투에서 " + m.mega.form + "(으)로 메가진화" : ""}">💎</span>` : "");
+        (m.mega && m.mega.id ? `<span class="tag st" title="${eul(m.mega.stone)} 지니고 있다${m.mega.perm ? " — 마스터라 늘 " + m.mega.form : m.mega.ready ? " — 결투에서 " + m.mega.form + "(으)로 " + (m.mega.verb || "메가진화") : ""}">${window.ptbOrb.isOrb(m.mega.id) ? `<span class="orbic">${window.ptbOrb.icon(m.mega.id, 14)}</span>` : "💎"}</span>` : ""); // 🔮 구슬 · 조각은 그 그림
       // 돌을 지녔으면 "진화까지 1" 이 영영 안 줄어든다 — 멈춰 있다고 말한다
       const goal = m.stone
         ? m.evolveTo ? `진화 멈춤 — 돌을 빼면 ${m.evolveTo}` : "변하지않는돌 — 진화 멈춤"
@@ -812,7 +812,7 @@ function profileHtml(p, m = {}, bag = [], stones = 0, shades = 0) {
         m.evolveTo ? `<br>지금 빼면 바로 <b>${m.evolveTo}</b>(으)로 진화합니다.` : ""
       }</div><div class="feed"><button data-stone="${m.id}">돌 빼기</button></div>`
     : m.mega && m.mega.id
-        ? `<div class="meta">💎 <b>${m.mega.stone}</b>${eul(m.mega.stone).slice(m.mega.stone.length)} 지니고 있습니다. ${
+        ? `<div class="meta"><span class="orbic">${window.ptbOrb.icon(m.mega.id, 16)}</span> <b>${m.mega.stone}</b>${eul(m.mega.stone).slice(m.mega.stone.length)} 지니고 있습니다. ${
             m.mega.perm
               ? `마스터라 늘 <b>${m.mega.form}</b>(으)로 ${m.mega.verb || "메가진화"}해 있습니다 — 결투 · 바탕화면 펫 모두. ⚡ 에너지를 쓰지 않습니다.`
               : m.mega.ready
@@ -821,7 +821,7 @@ function profileHtml(p, m = {}, bag = [], stones = 0, shades = 0) {
           }</div><div class="feed"><button data-stone="${m.id}" data-item="${m.mega.id}">돌 빼기</button></div>`
         : stones > 0 || (m.mega && m.mega.fits.length)
           ? `<div class="feed">${stones > 0 ? `<button data-stone="${m.id}">🪨 변하지않는돌 지니게 하기 (${stones}개)</button>` : ""}${
-              ((m.mega && m.mega.fits) || []).map((x) => `<button data-stone="${m.id}" data-item="${x.id}">💎 ${x.name} 지니게 하기 (${x.n}개)</button>`).join("")}</div>`
+              ((m.mega && m.mega.fits) || []).map((x) => `<button data-stone="${m.id}" data-item="${x.id}"><span class="orbic">${window.ptbOrb.icon(x.id, 15)}</span> ${x.name} 지니게 하기 (${x.n}개)</button>`).join("")}</div>`
           : "";
   const hold = slot || shadeRow
     ? slot + shadeRow
@@ -1383,21 +1383,34 @@ function legendBar(l) {
     </div>`;
 }
 
-/** 💎 메가스톤 — 박스에 있는 라인의 것만 메인이 보낸다 */
+/**
+ * 💎 메가스톤 — 박스에 있는 라인의 것만 메인이 보낸다.
+ * 🔮 쪽빛구슬 · 주홍구슬 · 유성의 조각은 메가스톤이 아니라서(원시회귀 · 메가레쿠쟈) 아래 칸에 따로, 그림도 따로(orbart.js)
+ */
 function megaShop(s) {
   if (!s.mega) return "";
   const m = s.mega;
-  const head = `<div class="item-hd">💎 메가스톤 <span>⚡ 메가 에너지 ${m.energy}/${m.max} — 토큰 ${fmt(m.per)}마다 하나 · 메가진화 한 번에 하나 · 마스터는 에너지 없이 늘 메가${m.on ? "" : " · <b>지금 메가진화 꺼짐</b>(배틀 탭)"}</span></div>`;
-  if (!(s.stones || []).length) return head + '<div class="note">박스에 메가진화하는 포켓몬의 라인이 없습니다. 리자몽 · 갸라도스 · 망나뇽처럼 메가진화하는 아이를 데려오면 그 메가스톤이 여기에 나옵니다.</div>';
-  return head + s.stones.map((it) => `<div class="item">
-      <div class="ic">💎</div>
+  const orb = window.ptbOrb;
+  const all = s.stones || [];
+  const stones = all.filter((it) => !orb.isOrb(it.id));
+  const orbs = all.filter((it) => orb.isOrb(it.id));
+  const energy = `⚡ 메가 에너지 ${m.energy}/${m.max} — 토큰 ${fmt(m.per)}마다 하나 · 메가진화 한 번에 하나 · 마스터는 에너지 없이 늘 메가${m.on ? "" : " · <b>지금 메가진화 꺼짐</b>(배틀 탭)"}`;
+  const head = `<div class="item-hd">💎 메가스톤 <span>${energy}</span></div>`;
+  const row = (it) => `<div class="item${orb.isOrb(it.id) ? " orb" : ""}">
+      <div class="ic">${orb.icon(it.id, 30)}</div>
       <div class="body">
         <div class="nm">${it.name} <small>→ ${it.mega}</small></div>
         <div class="de">${it.desc}</div>
         <div class="pr">가격 ${cur().icon}${it.cost} · 가진 수 ${it.have}${it.held ? ` · 지닌 아이 ${it.held}` : ""}</div>
       </div>
       <button data-id="${it.id}"${it.afford ? "" : " disabled"}>구매</button>
-    </div>`).join("");
+    </div>`;
+  // 메가스톤이 하나도 없으면 에너지 안내는 구슬 칸 머리에
+  const orbPart = orbs.length
+    ? `<div class="item-hd">🔮 전설의 구슬 · 조각 <span>${stones.length ? "가이오가 · 그란돈 · 레쿠쟈만 — 메가스톤처럼 지니고 ⚡ 메가 에너지로 변합니다" : energy}</span></div>` + orbs.map(row).join("")
+    : "";
+  if (stones.length) return head + stones.map(row).join("") + orbPart;
+  return orbPart || head + '<div class="note">박스에 메가진화하는 포켓몬의 라인이 없습니다. 리자몽 · 갸라도스 · 망나뇽처럼 메가진화하는 아이를 데려오면 그 메가스톤이 여기에 나옵니다.</div>';
 }
 
 /** 🔄 폼 도구 — 박스에 쓸 아이가 있을 때만 main 이 보낸다 */
