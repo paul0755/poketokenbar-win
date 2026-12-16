@@ -594,8 +594,8 @@ function megaPetTick(events, burnOn) {
  */
 async function megaBox(m, d) {
   if (world.isDigimon || !d.dexId) return null;
-  const ids = (poke.LINES[m.line] || {}).ids || [];
-  const fits = megaBag().filter((x) => ids.includes(x.dex)).map(({ id, name, n }) => ({ id, name, n })); // 가방에 있는, 이 아이가 지닐 수 있는 돌
+  const ids = mega.lineDex((poke.LINES[m.line] || {}).ids, m.gender); // 🌅 엘레이드 · 눈여아 갈래까지 — 그 성별이 갈 수 있을 때만
+  const fits = megaBag().filter((x) => ids.has(x.dex)).map(({ id, name, n }) => ({ id, name, n })); // 가방에 있는, 이 아이가 지닐 수 있는 돌
   const f = mega.stoneForm(m.hold);
   if (!f) return fits.length ? { id: null, fits } : null;
   const ready = d.dexId === f.dex;
@@ -3037,6 +3037,7 @@ function toggleStone(id, item = "everstone") {
   if (form) {
     // 💎 그 라인의 아이만 — 진화 전에도 미리 지닐 수 있다. 메가진화는 그 종이 되었을 때
     if (!mega.lineFits(poke.LINES[m.line].ids, item)) return { ok: false, reason: `${battle.josa(itemName, "은는")} ${base}의 메가스톤입니다` };
+    if (!mega.lineDex(poke.LINES[m.line].ids, m.gender).has(form.dex)) return { ok: false, reason: `${m.gender} ${battle.josa(name, "은는")} ${battle.josa(base, "이가")} 될 수 없어 ${battle.josa(itemName, "을를")} 지닐 수 없습니다` };
     m.hold = item;
     save.items[item] = (save.items[item] || 0) - 1;
     writeSave();
@@ -3678,7 +3679,7 @@ function buy(itemId) {
   return { ok: true, message: msg, shiny: itemId.startsWith("egg") && Boolean(a && a.shiny) };
 }
 
-/** 💎 메가스톤 사기 — 박스에 그 라인의 아이가 있을 때만 판다(54개를 다 늘어놓지 않는다) */
+/** 💎 메가스톤 사기 — 박스에 그 라인의 아이가 있을 때만 판다(56개를 다 늘어놓지 않는다) */
 function buyStone(itemId) {
   if (world.isDigimon) return { ok: false, reason: "디지털 월드에는 메가스톤이 없습니다" };
   const f = mega.stoneForm(itemId);
@@ -3890,7 +3891,7 @@ function buyTool(itemId) {
 function stoneShop() {
   if (world.isDigimon) return [];
   const lines = new Set(save.box.filter((m) => !isEggMon(m)).map((m) => m.line));
-  const ids = new Set([...lines].flatMap((l) => (poke.LINES[l] || {}).ids || []).filter(Boolean));
+  const ids = mega.lineDex([...lines].flatMap((l) => (poke.LINES[l] || {}).ids || [])); // 🌅 엘레이드 · 눈여아 갈래까지
   const c = candy();
   const cost = priceOf(mega.STONE_PRICE);
   return mega.FORMS.filter((f) => ids.has(f.dex)).sort((a, b) => a.dex - b.dex).map((f) => {

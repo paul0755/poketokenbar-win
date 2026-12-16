@@ -2,14 +2,14 @@
 /**
  * 💎 메가진화 — 메가스톤을 지닌 아이가 싸움에 나오면 ⚡ 메가 에너지 하나로 그 판 동안 메가진화한다.
  *
- * 폼은 mega.json(56종) — 원작 메가진화 46종 + Z-A 의 새 메가 8종 가운데 이 앱에 있는 종(1~5세대)만.
+ * 폼은 mega.json(58종) — 원작 메가진화 47종 + Z-A 의 새 메가 9종 가운데 이 앱에 있는 종(1~5세대 · 엘레이드 · 눈여아)만.
  * 🌊🌋 원시가이오가 · 원시그란돈(primal: true)도 여기 있다 — 원작은 메가진화가 아니라 원시회귀(쪽빛구슬 · 주홍구슬을 지니면
  *   나오자마자 저절로)지만, 이 앱에서는 구슬을 메가스톤처럼 지니고 ⚡ 메가 에너지로 변한다. 이름 · 문장만 "원시회귀"
- * 엘레이드 · 눈여아는 이 앱의 614종에 없어서 빠졌다. 디지털 월드에는 없다.
+ * 엘레이드 · 눈여아는 0.33.0 에 🌅 각성의돌로 들어와 0.36.0 에 메가도 생겼다. 디지털 월드에는 없다.
  *
  * ── 무엇이 바뀌나 ──
  * 타입과 종족값(HP 빼고 — 원작도 메가진화로 HP 종족값은 그대로다). 개체값 · 성격 · 레벨 · 기술은 그대로.
- * ✨ 특성도 메가의 특성으로 바뀐다(form.ability — 원작 46종 · Z-A 8종 모두).
+ * ✨ 특성도 메가의 특성으로 바뀐다(form.ability — 원작 47종 · Z-A 9종 모두).
  * 그림은 Showdown 의 3D 모델(pokemon.js 의 kind "3d" · "3dback")로 바뀐다 — 흑백 도트에는 메가가 없다.
  *
  * ── 규칙 ──
@@ -21,6 +21,8 @@
  */
 const FORMS = require("./mega.json");
 const profile = require("./profile");
+// 🌅 각성의돌로 갈리는 진화(엘레이드 · 눈여아)는 진화 라인(LINES.ids)에 없다 — 그 갈래의 도감 번호 → 갈라지기 전 종들
+const BRANCH = new Map(require("./forms").FORMS.filter((f) => f.evo).map((f) => [f.id, { from: [f.dex, ...f.from], gender: f.gender }]));
 
 const PER_CHARGE = 50_000_000;
 const MAX = 5;
@@ -48,10 +50,20 @@ function formFor(hold, dexId) {
   return f && f.dex === Number(dexId) ? f : null;
 }
 
-/** 진화 라인(ids)에 그 돌의 종이 있나 — 파이리도 리자몽나이트를 미리 지닐 수 있다 */
+/**
+ * 진화 라인(ids)이 닿을 수 있는 종 — 🌅 각성의돌 갈래(킬리아 → 엘레이드 · 눈꼬마 → 눈여아)까지.
+ * gender 를 주면 그 성별이 갈 수 없는 갈래는 뺀다(암컷 킬리아는 엘레이드가 될 수 없다). 상점은 성별 없이 라인으로
+ */
+function lineDex(ids, gender = null) {
+  const out = new Set((ids || []).filter(Boolean));
+  for (const [id, b] of BRANCH) if (b.from.some((d) => out.has(d)) && (!gender || b.gender === gender)) out.add(id);
+  return out;
+}
+
+/** 진화 라인(ids)에 그 돌의 종이 있나 — 파이리도 리자몽나이트를, 랄토스도 엘레이드나이트를 미리 지닐 수 있다 */
 const lineFits = (ids, item) => {
   const f = stoneForm(item);
-  return Boolean(f && (ids || []).includes(f.dex));
+  return Boolean(f && lineDex(ids).has(f.dex));
 };
 
 /**
@@ -73,4 +85,4 @@ function evolve(f, form) {
   return true;
 }
 
-module.exports = { FORMS, PER_CHARGE, MAX, STONE_PRICE, PET_MINUTES, PET_TOKENS, itemOf, stoneForm, isStone, byKey, formsOf, hasMega, formFor, lineFits, evolve };
+module.exports = { FORMS, PER_CHARGE, MAX, STONE_PRICE, PET_MINUTES, PET_TOKENS, itemOf, stoneForm, isStone, byKey, formsOf, hasMega, formFor, lineDex, lineFits, evolve };
