@@ -132,7 +132,7 @@ function dayView(save, key, day) {
   return pastDay(day, histOf(save)[day]);
 }
 
-/** 화면용 — 아직 안 푼 문제의 정답 · 해설은 보내지 않는다. 다음 문제는 분야 · 난이도만 */
+/** 화면용 — 아직 안 푼 문제의 정답 · 해설은 보내지 않는다. 다음 문제는 분야 · 난이도만. 판이 끝나면(틀림 · 스톱) 남은 문제도 다 보여 준다 */
 function view(save, key, pots) {
   const s = save.quiz && save.quiz.day === key && Array.isArray(save.quiz.picks) ? save.quiz : { picks: [], stage: 0, done: false, result: null, got: [] };
   const qs = dayQuestions(key);
@@ -140,6 +140,7 @@ function view(save, key, pots) {
     const base = { tier: q.tier, tierName: q.tierName, cat: q.cat, pot: pots[k] };
     if (k < s.picks.length) return { ...base, q: q.q, choices: q.choices, pick: s.picks[k], answer: q.answer, ok: s.picks[k] === q.answer, e: q.e };
     if (k === s.picks.length && !s.done) return { ...base, q: q.q, choices: q.choices, now: true };
+    if (s.done) return { ...base, q: q.q, choices: q.choices, answer: q.answer, e: q.e, rest: true }; // 판이 끝났으니 못 푼 문제도 정답 · 해설까지
     return base;
   });
   const out = {

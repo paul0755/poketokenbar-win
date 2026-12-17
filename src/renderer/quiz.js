@@ -3,6 +3,7 @@
  * 🧠 오늘의 개발 퀴즈 — 스톱 앤 고(main/quiz.js). 상점 탭의 "🧠 오늘의 퀴즈"(상점 · 길드 몰 옆, 바꾸기는 mall.js).
  * 오늘 판을 아직 안 끝냈으면 그 단추와 위 탭 줄의 "상점"에 점.
  * 쉬움 → 보통 → 어려움 세 문제. 맞힐 때마다 🛑 스톱(쌓은 판돈 받기) 또는 ▶ 고(다음 문제). 틀리면 판돈을 잃는다.
+ * 판이 끝나면(틀림 · 스톱) 못 푼 뒤 문제도 정답 · 해설과 함께 아래에 펼친다.
  * 보상은 🪙 코인(서버 지갑) — 출석처럼 온라인을 켰을 때만 보인다. 아직 안 끝났으면 버튼에 점. 지난 7일 문제는 "지난 문제"에서 다시 본다.
  * 🌱 카드 밑 잔디 — GitHub 처럼 하루 한 칸, 맞힌 문제 수만큼 진한 초록. 칸을 누르면 그날 문제(오늘 칸은 오늘 문제).
  */
@@ -50,9 +51,10 @@
     }).join(`<i class="qzar">›</i>`) + `</div>`;
   }
 
-  /** 푼 문제 하나 — 정답 · 내 답 · 해설 */
+  /** 푼 문제 하나 — 정답 · 내 답 · 해설. rest 면 못 푼 문제(정답만 밝힘) */
   function solved(s) {
-    return `<div class="qzdone"><div class="qzq">${esc(s.q)}</div><div class="qzc">` +
+    const tag = s.rest ? `<div class="qzrt">${NUM[qz.steps.indexOf(s)] || ""} ${esc(s.tierName)} · ${esc(s.cat)}</div>` : "";
+    return `<div class="qzdone${s.rest ? " rest" : ""}">${tag}<div class="qzq">${esc(s.q)}</div><div class="qzc">` +
       s.choices.map((t, i) => `<div class="qzb ${i === s.answer ? "right" : i === s.pick ? "wrong" : "dim"}"><span class="k">${ABCD[i]}</span>${esc(t)}</div>`).join("") +
       `</div><div class="qze">💡 ${esc(s.e)}</div></div>`;
   }
@@ -68,6 +70,8 @@
       h += `<div class="qzres ${qz.result === "fail" ? "no" : "ok"}">${msg}${got}</div>`;
       if (!qz.paid && qz.result !== "fail") h += `<div class="qzwait">🪙 코인을 아직 받지 못했어요 — 서버에 연결되면 저절로 받아요</div>`;
       h += steps.filter((s) => s.pick != null).map(solved).join("");
+      const rest = steps.filter((s) => s.rest);
+      if (rest.length) h += `<div class="qzresth">🔓 ${qz.result === "fail" ? "틀려서 못 본" : "스톱해서 안 푼"} 문제 — 정답 · 해설</div>` + rest.map(solved).join("");
       h += `<div class="qzfoot">내일 새 문제가 나옵니다</div>`;
       return h;
     }
