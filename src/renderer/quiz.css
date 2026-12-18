@@ -64,6 +64,20 @@ nav button .qznav-dot[hidden] { display: none; }
 .qzresth { margin-top: 14px; padding-top: 9px; border-top: 1px dashed var(--line); font-size: 11.5px; font-weight: 800; color: var(--muted); }
 .qzrt { margin-top: 8px; font-size: 10.5px; font-weight: 700; color: var(--dim); }
 .qzdone.rest .qzq { margin-top: 3px; }
+.qzrt.late { color: var(--red); }
+/* ⏱ 제한 시간 */
+.qzopen { margin-top: 10px; padding: 12px; border-radius: 11px; border: 1px dashed #7c5cff; background: rgba(124, 92, 255, .08); text-align: center; }
+.qzoq { font-size: 12.5px; font-weight: 800; color: #d6ccff; }
+.qzot { margin: 5px 0 10px; font-size: 11px; color: var(--muted); line-height: 1.5; }
+.qzopen .qzgo { min-width: 150px; padding: 7px 14px; border-radius: 9px; font: inherit; font-size: 12px; font-weight: 800; cursor: pointer; }
+.qzopen .qzgo:disabled { opacity: .5; cursor: default; }
+.qzdn { margin-top: 6px; font-size: 10.5px; color: var(--dim); text-align: center; }
+.qztime { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.qztime .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--card2); overflow: hidden; }
+.qztime .bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #7c5cff, #4ade80); transition: width .2s linear; }
+.qztime b { min-width: 46px; text-align: right; font-size: 11.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+.qztime.hurry .bar i { background: var(--red); }
+.qztime.hurry b { color: var(--red); }
 .qzdec { margin-top: 10px; padding: 9px 10px; border-radius: 10px; border: 1px dashed #7c5cff; background: rgba(124, 92, 255, .08); }
 .qzdq { font-size: 11.5px; line-height: 1.55; }
 .qzdq b { color: var(--accent); }

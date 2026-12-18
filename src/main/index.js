@@ -329,6 +329,7 @@ const BATTLE_REWARDS_PER_DAY = 5;
  * 보내고 서버가 채점해 넣는다(server/src/wallet.js quiz). 첫 문제를 7일 연속 맞히면 코인 더 + ⚡ 메가 에너지.
  * 코인 지갑이 서버에 있어서 출석처럼 온라인을 켰을 때만, 포켓몬 세계에서만 연다.
  * 서버에 못 보냈으면(오프라인) 다음 갱신 때 다시 보낸다 — 서버는 같은 날을 두 번 주지 않는다.
+ * ⏱ 문제는 열어야 보이고 연 때부터 제한 시간(문제마다 15초)이 간다 — 넘기면 틀린 것(quiz.js LIMIT).
  */
 const QUIZ_POTS = [10, 25, 60]; // 화면에 보일 판돈 — 서버 wallet.js QUIZ_COINS 와 같게
 const QUIZ_STREAK = 7;
@@ -367,8 +368,11 @@ async function quizClaim() {
     quizSending = null;
   }
 }
-/** 지난 날 스톱도 고도 안 하고 남겨 둔 판 — 받은 것으로 친다(앱을 끄고 자정이 지났을 때) */
-const quizSettle = () => quiz.settle(save, todayKey());
+/** ⏱ 열어 둔 채 시간이 지난 문제는 틀린 것으로, 지난 날 스톱도 고도 안 하고 남겨 둔 판은 받은 것으로(앱을 끄고 자정이 지났을 때) */
+const quizSettle = () => {
+  const late = quiz.expire(save);
+  return Boolean(quiz.settle(save, todayKey()) || late);
+};
 function quizView() {
   if (quizSettle()) writeSave();
   const s = save.quiz || {};
@@ -389,19 +393,35 @@ async function quizAnswer(i) {
   const old = save.quiz;
   if (old && old.day !== todayKey() && old.done && !old.paid) await quizClaim().catch(() => {}); // 어제 판을 먼저 보낸다
   const r = quiz.answer(save, todayKey(), i);
-  if (r.already) return { ok: false, reason: "오늘 퀴즈는 끝났습니다. 내일 새 문제가 나옵니다" };
+  if (r.already) return { ok: false, reason: "오늘 퀴즈는 끝났습니다. 내일 새 문제가 나옵니다", quiz: quizView() };
+  if (r.closed) return { ok: false, reason: "문제를 먼저 열어 주세요" };
+  if (r.early) return { ok: false, reason: "아직 시간이 남았어요" };
   if (r.bad) return { ok: false, reason: "보기를 골라 주세요" };
-  const extra = { right: r.ok, k: r.k, result: r.result, lost: r.ok ? 0 : quiz.potAt(QUIZ_POTS, r.lost) };
+  const extra = { right: r.ok, k: r.k, result: r.result, lost: r.ok ? 0 : quiz.potAt(QUIZ_POTS, r.lost), timeout: Boolean(r.timeout) };
   if (r.done) return quizFinish(extra);
   writeSave();
   refresh(true);
   return { ok: true, ...extra, got: [], quiz: quizView() };
+}
+/** ⏱ 지금 문제 열기(첫 문제 · ▶ 고) — 연 때부터 제한 시간이 간다 */
+async function quizOpen() {
+  if (!quizOn()) return { ok: false, reason: "온라인 기능을 켜면 개발 퀴즈를 풀 수 있습니다(코인 지갑)" };
+  quizSettle();
+  const old = save.quiz;
+  if (old && old.day !== todayKey() && old.done && !old.paid) await quizClaim().catch(() => {}); // 어제 판을 먼저 보낸다
+  const r = quiz.open(save, todayKey());
+  if (r.already) return { ok: false, reason: "오늘 퀴즈는 끝났습니다. 내일 새 문제가 나옵니다", quiz: quizView() };
+  if (r.bad) return { ok: false, reason: "지금은 열 수 없습니다" };
+  writeSave();
+  refresh(true);
+  return { ok: true, quiz: quizView() };
 }
 /** 🛑 스톱 — 맞힌 데까지의 판돈을 받는다 */
 async function quizStop() {
   if (!quizOn()) return { ok: false, reason: "온라인 기능을 켜면 개발 퀴즈를 풀 수 있습니다(코인 지갑)" };
   quizSettle();
   const r = quiz.stop(save, todayKey());
+  if (r.opened) return { ok: false, reason: "다음 문제를 연 뒤에는 멈출 수 없습니다" };
   if (r.bad) return { ok: false, reason: "지금은 멈출 수 없습니다" };
   return quizFinish({ stage: r.stage });
 }
@@ -6542,6 +6562,7 @@ app.whenReady().then(async () => {
   // 코인 지갑 · 상점에 팔기 · 길드 몰
   ipcMain.handle("wallet-info", () => walletInfo());
   ipcMain.handle("wallet-checkin", () => walletCheckin());
+  ipcMain.handle("quiz-open", () => quizOpen());
   ipcMain.handle("quiz-answer", (_e, i) => quizAnswer(i));
   ipcMain.handle("quiz-stop", () => quizStop());
   ipcMain.handle("quiz-day", (_e, day) => { // 🌱 잔디에서 고른 지난 날

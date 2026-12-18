@@ -96,7 +96,8 @@ contextBridge.exposeInMainWorld("ptb", {
   // 코인 지갑 · 상점에 팔기 · 길드 몰
   walletInfo: () => ipcRenderer.invoke("wallet-info"),
   walletCheckin: () => ipcRenderer.invoke("wallet-checkin"),
-  quizAnswer: (i) => ipcRenderer.invoke("quiz-answer", i), // 🧠 오늘의 개발 퀴즈
+  quizOpen: () => ipcRenderer.invoke("quiz-open"), // ⏱ 문제 열기 — 연 때부터 제한 시간
+  quizAnswer: (i) => ipcRenderer.invoke("quiz-answer", i), // 🧠 오늘의 개발 퀴즈(null 이면 시간 다 됨)
   quizStop: () => ipcRenderer.invoke("quiz-stop"), // 🛑 스톱 — 맞힌 데까지 받기
   quizDay: (day) => ipcRenderer.invoke("quiz-day", day), // 🌱 잔디 — 그날 문제
   walletBuyCandy: (n) => ipcRenderer.invoke("wallet-buy-candy", n),

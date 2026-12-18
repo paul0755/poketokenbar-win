@@ -8,10 +8,15 @@
  * 하루에 하나씩 넘긴다 — 한 바퀴(가장 짧은 난이도 기준 약 두 달)를 돌기 전에는 같은 문제가 다시 나오지 않는다.
  * 보기 순서도 날짜로 섞는다(quiz.json 은 c[0] 이 정답).
  *
+ * ⏱ 제한 시간 — 문제는 "열기"(첫 문제 · ▶ 고)를 눌러야 보이고, 연 때부터 LIMIT 초 안에 답해야 한다. 넘기면 틀린 것.
+ * 시계는 main 이 잰다(open.at) — 창을 닫았다 열거나 앱을 껐다 켜도 그대로 간다. 서버는 보기 번호만 받으므로
+ * 시간 초과는 틀린 보기 하나를 골라 둔 것으로 보내고, 화면에는 to(초과한 문제 자리)로 ⏰ 를 보인다.
+ *
  * save.quiz = {
  *   day, picks[](그날 고른 보기들), stage(맞힌 문제 수), done, result("stop" | "clear" | "fail"), got(그날 받은 보상 글), paid(서버에서 코인을 받았나),
+ *   open{ k, at }(연 문제와 연 때), to(시간을 넘긴 문제 자리 — 없으면 null),
  *   right(맞힌 문제 수 누적), streak(첫 문제를 맞힌 연속 일수), best, last(첫 문제를 맞힌 마지막 날), log[{ d, picks, result }],
- *   hist{ "YYYY-MM-DD": { n(맞힌 문제 수), r(result), p(picks) } } — 🌱 잔디 · 그날 문제 다시 보기. 1년 남짓만 둔다
+ *   hist{ "YYYY-MM-DD": { n(맞힌 문제 수), r(result), p(picks), t(시간 초과 자리) } } — 🌱 잔디 · 그날 문제 다시 보기. 1년 남짓만 둔다
  * }
  */
 const BANK = require("./quiz.json");
@@ -21,6 +26,8 @@ const TIER_NAME = { easy: "쉬움", mid: "보통", hard: "어려움" };
 const EPOCH = Date.UTC(2024, 0, 1);
 const LOG_DAYS = 7; // 지난 문제 다시 보기
 const HIST_DAYS = 371; // 🌱 잔디 — 53주
+const LIMIT = { easy: 15, mid: 15, hard: 15 }; // ⏱ 문제를 연 뒤 답할 시간(초) — 난이도마다 따로 줄 수 있다
+const GRACE = 3000; // 화면 → main 이 늦게 닿는 몫(ms)
 
 const dayNum = (key) => {
   const [y, m, d] = String(key).split("-").map(Number);
@@ -68,7 +75,7 @@ function state(save, key) {
   if (!save.quiz || typeof save.quiz !== "object") save.quiz = {};
   const s = save.quiz;
   if (!Array.isArray(s.log)) s.log = [];
-  if (s.day !== key || !Array.isArray(s.picks)) Object.assign(s, { day: key, picks: [], stage: 0, done: false, result: null, got: [], paid: false });
+  if (s.day !== key || !Array.isArray(s.picks)) Object.assign(s, { day: key, picks: [], stage: 0, done: false, result: null, got: [], paid: false, open: null, to: null });
   return s;
 }
 
@@ -98,7 +105,7 @@ function settle(save, key) {
 function logDay(s) {
   s.log = [...s.log.filter((x) => x.d !== s.day), { d: s.day, picks: s.picks.slice(), result: s.result }].slice(-LOG_DAYS - 1);
   if (!s.hist || typeof s.hist !== "object" || Array.isArray(s.hist)) s.hist = {};
-  s.hist[s.day] = { n: s.stage || 0, r: s.result, p: s.picks.slice() };
+  s.hist[s.day] = { n: s.stage || 0, r: s.result, p: s.picks.slice(), ...(s.to != null ? { t: s.to } : {}) };
   const keys = Object.keys(s.hist).sort();
   for (const k of keys.slice(0, Math.max(0, keys.length - HIST_DAYS))) delete s.hist[k];
 }
@@ -118,9 +125,10 @@ function histOf(save) {
 /** 지난 하루 — 날이 지났으니 정답을 보여 준다. 내가 고른 것이 있으면 같이 */
 function pastDay(day, m) {
   const picks = m && Array.isArray(m.p) ? m.p : [];
+  const to = m && Number.isInteger(m.t) ? m.t : -1;
   return {
     day, result: m ? m.r || null : null,
-    qs: dayQuestions(day).map((p, k) => ({ tierName: p.tierName, cat: p.cat, q: p.q, a: p.choices[p.answer], e: p.e, mine: k < picks.length ? p.choices[picks[k]] : null, ok: k < picks.length ? picks[k] === p.answer : null })),
+    qs: dayQuestions(day).map((p, k) => ({ tierName: p.tierName, cat: p.cat, q: p.q, a: p.choices[p.answer], e: p.e, mine: k === to ? "⏰ 시간 초과" : k < picks.length ? p.choices[picks[k]] : null, ok: k < picks.length ? picks[k] === p.answer : null })),
   };
 }
 
@@ -137,9 +145,13 @@ function view(save, key, pots) {
   const s = save.quiz && save.quiz.day === key && Array.isArray(save.quiz.picks) ? save.quiz : { picks: [], stage: 0, done: false, result: null, got: [] };
   const qs = dayQuestions(key);
   const steps = qs.map((q, k) => {
-    const base = { tier: q.tier, tierName: q.tierName, cat: q.cat, pot: pots[k] };
-    if (k < s.picks.length) return { ...base, q: q.q, choices: q.choices, pick: s.picks[k], answer: q.answer, ok: s.picks[k] === q.answer, e: q.e };
-    if (k === s.picks.length && !s.done) return { ...base, q: q.q, choices: q.choices, now: true };
+    const base = { tier: q.tier, tierName: q.tierName, cat: q.cat, pot: pots[k], limit: LIMIT[q.tier] };
+    if (k < s.picks.length) return { ...base, q: q.q, choices: q.choices, pick: s.picks[k], answer: q.answer, ok: s.picks[k] === q.answer, e: q.e, timeout: s.to === k };
+    if (k === s.picks.length && !s.done) {
+      // 아직 안 연 문제는 글도 보내지 않는다 — 열어야 ⏱ 시계가 돈다
+      if (!(s.open && s.open.k === k)) return { ...base, now: true, closed: true };
+      return { ...base, q: q.q, choices: q.choices, now: true, until: s.open.at + LIMIT[q.tier] * 1000 };
+    }
     if (s.done) return { ...base, q: q.q, choices: q.choices, answer: q.answer, e: q.e, rest: true }; // 판이 끝났으니 못 푼 문제도 정답 · 해설까지
     return base;
   });
@@ -158,21 +170,72 @@ function view(save, key, pots) {
   return out;
 }
 
+/** ⏱ 지금 문제를 연 때부터 답할 수 있는 마지막 때(ms) — 안 열었으면 null */
+function deadline(s) {
+  const k = s && Array.isArray(s.picks) ? s.picks.length : -1;
+  if (!s || s.done || !s.open || s.open.k !== k || k >= TIERS.length) return null;
+  return s.open.at + LIMIT[TIERS[k]] * 1000;
+}
+
+/** 지금 문제 열기(첫 문제 · ▶ 고) — 이미 열었으면 시계를 다시 돌리지 않는다. 돌려주는 것: { k } · { already } · { bad } */
+function open(save, key, now = Date.now()) {
+  const s = state(save, key);
+  if (s.done) return { already: true };
+  const k = s.picks.length;
+  if (k > s.stage || k >= TIERS.length) return { bad: true };
+  if (!(s.open && s.open.k === k)) s.open = { k, at: now };
+  return { k };
+}
+
+/** 틀림 · 시간 초과로 판을 끝낸다 */
+function lose(s, k) {
+  s.done = true;
+  s.result = "fail";
+  s.open = null;
+  if (k === 0) s.streak = 0;
+  logDay(s);
+}
+
 /**
- * 지금 문제에 답하기. 돌려주는 것:
- *   { ok, k, tier, first(첫 문제를 맞혀 연속 기록이 올랐나), streak, stage, done, result, lost(틀려서 잃은 판돈 자리) }
- *   또는 { already } · { bad }
+ * ⏱ 열어 둔 문제의 시간이 지났으면 틀린 것으로 끝낸다(앱을 껐다 켰을 때 · 화면이 못 알렸을 때). 날짜는 안 가린다.
+ * 돌려주는 것: 끝냈으면 { k, stage } 아니면 null
  */
-function answer(save, key, pick) {
+function expire(save, now = Date.now()) {
+  const s = save.quiz;
+  const end = deadline(s);
+  if (end == null || now <= end + GRACE) return null;
+  const k = s.picks.length;
+  const q = questionFor(s.day, k);
+  s.picks.push((q.answer + 1) % q.choices.length); // 서버는 보기 번호만 받는다 — 틀린 보기로
+  s.to = k;
+  lose(s, k);
+  return { k, stage: s.stage };
+}
+
+/**
+ * 지금 문제에 답하기. pick 이 null 이면 "시간 다 됐다"(화면 시계). 돌려주는 것:
+ *   { ok, k, tier, first(첫 문제를 맞혀 연속 기록이 올랐나), streak, stage, done, result, lost(틀려서 잃은 판돈 자리), timeout }
+ *   또는 { already } · { bad } · { closed }(안 연 문제) · { early }(시간이 아직 남았는데 null)
+ */
+function answer(save, key, pick, now = Date.now()) {
   const s = state(save, key);
   if (s.done) return { already: true };
   const k = s.picks.length;
   if (k > s.stage) return { bad: true }; // 맞힌 뒤에만 다음으로 — 생길 일은 없다
+  const end = deadline(s);
+  if (end == null) return { closed: true };
   const q = questionFor(key, k);
+  const late = pick == null ? now >= end - GRACE : now > end + GRACE;
+  if (pick == null && !late) return { early: true };
+  if (late) {
+    expire(save, end + GRACE + 1);
+    return { ok: false, k, tier: q.tier, first: false, streak: s.streak || 0, stage: s.stage, done: true, result: s.result, lost: s.stage, timeout: true };
+  }
   const i = Number(pick);
   if (!Number.isInteger(i) || i < 0 || i >= q.choices.length) return { bad: true };
   const ok = i === q.answer;
   s.picks.push(i);
+  s.open = null;
   let first = false;
   if (ok) {
     s.stage = k + 1;
@@ -184,12 +247,8 @@ function answer(save, key, pick) {
       s.best = Math.max(s.best || 0, s.streak);
     }
     if (s.stage >= TIERS.length) { s.done = true; s.result = "clear"; }
-  } else {
-    s.done = true;
-    s.result = "fail";
-    if (k === 0) s.streak = 0;
-  }
-  if (s.done) logDay(s);
+    if (s.done) logDay(s);
+  } else lose(s, k);
   return { ok, k, tier: q.tier, first, streak: s.streak || 0, stage: s.stage, done: s.done, result: s.result, lost: ok ? 0 : s.stage };
 }
 
@@ -197,10 +256,11 @@ function answer(save, key, pick) {
 function stop(save, key) {
   const s = state(save, key);
   if (s.done || !(s.stage > 0) || s.picks.length !== s.stage) return { bad: true };
+  if (s.open && s.open.k === s.picks.length) return { opened: true }; // 다음 문제를 보고 나서 멈출 수는 없다
   s.done = true;
   s.result = "stop";
   logDay(s);
   return { stage: s.stage };
 }
 
-module.exports = { BANK, TIERS, TIER_NAME, HIST_DAYS, questionFor, dayQuestions, view, dayView, answer, stop, settle, liveStreak, potAt, dayNum, keyOf };
+module.exports = { BANK, TIERS, TIER_NAME, HIST_DAYS, LIMIT, GRACE, questionFor, dayQuestions, view, dayView, open, expire, answer, stop, settle, liveStreak, potAt, dayNum, keyOf };

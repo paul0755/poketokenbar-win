@@ -4,6 +4,7 @@
  * 오늘 판을 아직 안 끝냈으면 그 단추와 위 탭 줄의 "상점"에 점.
  * 쉬움 → 보통 → 어려움 세 문제. 맞힐 때마다 🛑 스톱(쌓은 판돈 받기) 또는 ▶ 고(다음 문제). 틀리면 판돈을 잃는다.
  * 판이 끝나면(틀림 · 스톱) 못 푼 뒤 문제도 정답 · 해설과 함께 아래에 펼친다.
+ * ⏱ 문제는 "열기"(첫 문제 · ▶ 고)를 눌러야 보이고, 연 때부터 문제마다 15초(main/quiz.js LIMIT). 다 되면 틀린 것(시계는 main 이 잰다).
  * 보상은 🪙 코인(서버 지갑) — 출석처럼 온라인을 켰을 때만 보인다. 아직 안 끝났으면 버튼에 점. 지난 7일 문제는 "지난 문제"에서 다시 본다.
  * 🌱 카드 밑 잔디 — GitHub 처럼 하루 한 칸, 맞힌 문제 수만큼 진한 초록. 칸을 누르면 그날 문제(오늘 칸은 오늘 문제).
  */
@@ -17,7 +18,7 @@
   let qz = null;
   let past = false;
   let busy = false;
-  let go = ""; // ▶ 고를 누른 자리("날:단계") — 다음 문제를 펼친다
+  let tick = null; // ⏱ 남은 시간 시계
   let sel = null; // 🌱 잔디에서 고른 지난 날 — 지난 문제에 그날만
   const days = new Map(); // 지난 7일 밖의 날 — main 에 물어 온 것
   const WEEKS = 20; // 🌱 잔디 — 몇 주(열)
@@ -38,24 +39,26 @@
   };
   const cur = () => (qz && qz.cur) || "🪙";
 
-  /** 고르는 중인지(맞힌 뒤 스톱 · 고를 아직 안 정함) */
-  const deciding = () => qz && !qz.done && qz.stage > 0 && go !== `${qz.day}:${qz.stage}`;
+  const nowStep = () => (qz && !qz.done ? qz.steps.find((x) => x.now) : null);
+  /** 고르는 중인지(맞힌 뒤 스톱 · 고를 아직 안 정함 — 다음 문제를 안 열었다) */
+  const deciding = () => qz && !qz.done && qz.stage > 0 && Boolean((nowStep() || {}).closed);
 
   function ladder() {
     return `<div class="qzlad">` + qz.steps.map((s, k) => {
       let st = "lock";
       if (s.pick != null) st = s.ok ? "ok" : "no";
       else if (s.now) st = deciding() ? "next" : "now";
-      const mark = st === "ok" ? "✓" : st === "no" ? "✗" : NUM[k];
+      const mark = st === "ok" ? "✓" : st === "no" ? (s.timeout ? "⏰" : "✗") : NUM[k];
       return `<div class="qzst ${st}"><span class="n">${mark}</span><span class="t">${esc(s.tierName)} · ${esc(s.cat)}</span><b>${cur()}${s.pot}</b></div>`;
     }).join(`<i class="qzar">›</i>`) + `</div>`;
   }
 
   /** 푼 문제 하나 — 정답 · 내 답 · 해설. rest 면 못 푼 문제(정답만 밝힘) */
   function solved(s) {
-    const tag = s.rest ? `<div class="qzrt">${NUM[qz.steps.indexOf(s)] || ""} ${esc(s.tierName)} · ${esc(s.cat)}</div>` : "";
+    const tag = s.rest ? `<div class="qzrt">${NUM[qz.steps.indexOf(s)] || ""} ${esc(s.tierName)} · ${esc(s.cat)}</div>`
+      : s.timeout ? `<div class="qzrt late">⏰ ${s.limit}초 안에 답하지 못했어요</div>` : "";
     return `<div class="qzdone${s.rest ? " rest" : ""}">${tag}<div class="qzq">${esc(s.q)}</div><div class="qzc">` +
-      s.choices.map((t, i) => `<div class="qzb ${i === s.answer ? "right" : i === s.pick ? "wrong" : "dim"}"><span class="k">${ABCD[i]}</span>${esc(t)}</div>`).join("") +
+      s.choices.map((t, i) => `<div class="qzb ${i === s.answer ? "right" : i === s.pick && !s.timeout ? "wrong" : "dim"}"><span class="k">${ABCD[i]}</span>${esc(t)}</div>`).join("") +
       `</div><div class="qze">💡 ${esc(s.e)}</div></div>`;
   }
 
@@ -66,7 +69,10 @@
     const got = qz.got && qz.got.length ? `<span class="qzgot">받은 보상 ${esc(qz.got.join(" · "))}</span>` : "";
     if (qz.done) {
       const lost = qz.result === "fail" && qz.stage > 0 ? steps[qz.stage - 1].pot : 0;
-      const msg = qz.result === "clear" ? "🏆 세 문제 모두 맞혔어요!" : qz.result === "stop" ? `🛑 스톱 — ${qz.stage}문제까지 맞히고 멈췄어요` : lost ? `❌ 아쉬워요 — 판돈 ${c}${lost} 날아갔어요` : "❌ 아쉬워요 — 첫 문제부터 틀렸어요";
+      const late = steps.some((s) => s.timeout);
+      const msg = qz.result === "clear" ? "🏆 세 문제 모두 맞혔어요!" : qz.result === "stop" ? `🛑 스톱 — ${qz.stage}문제까지 맞히고 멈췄어요`
+        : late ? `⏰ 시간 초과 — ${lost ? `판돈 ${c}${lost} 날아갔어요` : "첫 문제를 놓쳤어요"}`
+        : lost ? `❌ 아쉬워요 — 판돈 ${c}${lost} 날아갔어요` : "❌ 아쉬워요 — 첫 문제부터 틀렸어요";
       h += `<div class="qzres ${qz.result === "fail" ? "no" : "ok"}">${msg}${got}</div>`;
       if (!qz.paid && qz.result !== "fail") h += `<div class="qzwait">🪙 코인을 아직 받지 못했어요 — 서버에 연결되면 저절로 받아요</div>`;
       h += steps.filter((s) => s.pick != null).map(solved).join("");
@@ -80,15 +86,23 @@
       const next = steps[qz.stage];
       h += `<div class="qzres ok">✅ 정답!${got}</div>` + solved(last);
       h += `<div class="qzdec"><div class="qzdq">지금 멈추면 <b>${c}${last.pot}</b> · 다음 문제(<b>${esc(next.tierName)} · ${esc(next.cat)}</b>)를 맞히면 <b>${c}${next.pot}</b>, 틀리면 <b class="bad">0</b></div>
-        <div class="qzdb"><button class="qzstop" id="qzStop" ${busy ? "disabled" : ""}>🛑 스톱 — ${c}${last.pot} 받기</button><button class="qzgo" id="qzGo" ${busy ? "disabled" : ""}>▶ 고!</button></div></div>`;
+        <div class="qzdb"><button class="qzstop" id="qzStop" ${busy ? "disabled" : ""}>🛑 스톱 — ${c}${last.pot} 받기</button><button class="qzgo" id="qzGo" ${busy ? "disabled" : ""}>▶ 고! · ⏱ ${next.limit}초</button></div>
+        <div class="qzdn">▶ 고를 누르면 문제가 열리고 바로 ⏱ ${next.limit}초가 흘러요 — 연 뒤에는 멈출 수 없어요</div></div>`;
       return h;
     }
-    const s = steps.find((x) => x.now);
+    const s = nowStep();
+    if (s.closed) {
+      h += `<div class="qzopen"><div class="qzoq">${esc(s.tierName)} · ${esc(s.cat)} 문제가 기다려요</div>
+        <div class="qzot">문제를 열면 <b>⏱ ${s.limit}초</b> 안에 답해야 해요. 시간이 지나면 틀린 것으로 쳐요</div>
+        <button class="qzgo" id="qzOpen" ${busy ? "disabled" : ""}>▶ 문제 열기</button></div>`;
+      h += `<div class="qzfoot">스톱 앤 고 — 쉬움 → 보통 → 어려움, 문제마다 ⏱ ${[...new Set(steps.map((x) => x.limit))].join(" · ")}초. 맞힐 때마다 🛑 스톱하면 쌓은 코인을 받고, ▶ 고하면 다음 문제로. 틀리거나 시간이 지나면 그날 판돈을 잃어요 · 첫 문제를 ${qz.every || 7}일 연속 맞히면 ⚡ 메가 에너지 + ${c}${qz.bonus || 30}</div>`;
+      return h;
+    }
+    const left = Math.max(0, s.until - Date.now());
+    h += `<div class="qztime${left <= 5000 ? " hurry" : ""}" id="qzTime"><span class="bar"><i id="qzBar" style="width:${(left / (s.limit * 10)).toFixed(1)}%"></i></span><b id="qzLeft">⏱ ${Math.ceil(left / 1000)}초</b></div>`;
     h += `<div class="qzq">${esc(s.q)}</div><div class="qzc">` +
       s.choices.map((t, i) => `<button class="qzb" data-i="${i}" ${busy ? "disabled" : ""}><span class="k">${ABCD[i]}</span>${esc(t)}</button>`).join("") + `</div>`;
-    h += qz.stage === 0
-      ? `<div class="qzfoot">스톱 앤 고 — 쉬움 → 보통 → 어려움. 맞힐 때마다 🛑 스톱하면 쌓은 코인을 받고, ▶ 고하면 다음 문제로. 틀리면 그날 판돈을 잃어요 · 첫 문제를 ${qz.every || 7}일 연속 맞히면 ⚡ 메가 에너지 + ${c}${qz.bonus || 30}</div>`
-      : `<div class="qzfoot">맞히면 ${c}${s.pot} · 틀리면 0</div>`;
+    h += `<div class="qzfoot">맞히면 ${c}${s.pot} · 틀리거나 시간이 지나면 ${qz.stage ? "0" : "끝"}</div>`;
     return h;
   }
 
@@ -173,7 +187,38 @@
     for (const b of card.querySelectorAll("button.qzg")) b.onclick = () => pick(b.dataset.d);
     for (const b of card.querySelectorAll("button.qzb")) b.onclick = () => answer(Number(b.dataset.i));
     if ($("qzStop")) $("qzStop").onclick = stop;
-    if ($("qzGo")) $("qzGo").onclick = () => { go = `${qz.day}:${qz.stage}`; render(); };
+    for (const id of ["qzGo", "qzOpen"]) if ($(id)) $(id).onclick = openQ;
+    clock();
+  }
+
+  /** ⏱ 남은 시간 — 지난 문제를 보고 있어도 시계는 간다. 다 되면 main 에 알린다(main 도 따로 잰다) */
+  function clock() {
+    clearInterval(tick);
+    tick = null;
+    const s = nowStep();
+    if (!s || s.closed || !s.until) return;
+    const step = () => {
+      const left = Math.max(0, s.until - Date.now());
+      if ($("qzLeft")) $("qzLeft").textContent = `⏱ ${Math.ceil(left / 1000)}초`;
+      if ($("qzBar")) $("qzBar").style.width = `${(left / (s.limit * 10)).toFixed(1)}%`;
+      if ($("qzTime")) $("qzTime").classList.toggle("hurry", left <= 5000);
+      if (left > 0) return;
+      clearInterval(tick);
+      tick = null;
+      timeUp();
+    };
+    tick = setInterval(step, 200);
+    step();
+  }
+
+  async function timeUp() {
+    if (busy) { setTimeout(timeUp, 400); return; }
+    if (!nowStep() || nowStep().closed) return;
+    await answer(null);
+  }
+
+  async function openQ() {
+    await call(() => window.ptb.quizOpen());
   }
 
   async function call(fn) {
@@ -182,6 +227,7 @@
     render();
     try {
       const r = await fn();
+      if (r && r.quiz) qz = r.quiz;
       if (!r || !r.ok) { toast((r && r.reason) || "하지 못했습니다", "bad"); return null; }
       qz = r.quiz;
       if (qz.done && window.ptbMall) window.ptbMall.open(); // 위의 🪙 잔액을 새로
@@ -197,7 +243,8 @@
     const r = await call(() => window.ptb.quizAnswer(i));
     if (!r) return;
     const extra = r.got && r.got.length ? ` · ${r.got.join(" · ")}` : "";
-    if (!r.right) toast(r.lost ? `🧠 아쉬워요 — 판돈 ${cur()}${r.lost} 날아갔어요. 해설을 보고 내일 다시!` : "🧠 아쉬워요 — 해설을 보고 내일 다시!");
+    if (r.timeout) toast(r.lost ? `⏰ 시간 초과 — 판돈 ${cur()}${r.lost} 날아갔어요. 해설을 보고 내일 다시!` : "⏰ 시간 초과 — 해설을 보고 내일 다시!");
+    else if (!r.right) toast(r.lost ? `🧠 아쉬워요 — 판돈 ${cur()}${r.lost} 날아갔어요. 해설을 보고 내일 다시!` : "🧠 아쉬워요 — 해설을 보고 내일 다시!");
     else if (r.result === "clear") toast(r.sent ? `🏆 세 문제 모두 정답!${extra}` : "🏆 세 문제 모두 정답! 코인은 서버에 연결되면 받아요", "shiny");
     else toast(`🧠 정답! 스톱? 고?${extra}`, "shiny");
   }
@@ -210,7 +257,7 @@
   window.ptbQuiz = {
     update(v) {
       if (busy) return;
-      if (qz && v && qz.day !== v.day) { past = false; go = ""; sel = null; } // 자정이 지나 새 문제
+      if (qz && v && qz.day !== v.day) { past = false; sel = null; } // 자정이 지나 새 문제
       qz = v || null;
       render();
     },
