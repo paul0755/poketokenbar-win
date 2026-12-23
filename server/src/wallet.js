@@ -16,6 +16,9 @@
  *   개발 퀴즈      QUIZ_COINS     하루 한 판(스톱 앤 고). 고른 보기를 받아 서버가 채점한다 — 문제는 앱과 같은
  *                                 src/main/quiz.js · quiz.json 으로 날짜에서 고른다. 다 맞힌 데까지의 판돈, 하나라도
  *                                 틀리면 0. 첫 문제를 QUIZ_STREAK 일 연속 맞힐 때마다 QUIZ_STREAK_COINS 더
+ *                                 (0.38.0 부터 주말은 쉰다 — 연속은 평일로 센다. 금 → 월도 이어진 것)
+ *                                 🛡 방어권(QUIZ_SHIELD_COINS 에 하나, QUIZ_SHIELD_MAX 개까지) — 틀린 문제 하나를 넘기고
+ *                                 다음 문제로. 그 판의 판돈은 맞힌 문제 수만큼, 올클리어는 아니다. 하루 한 번
  *
  * ── 코인 → 사탕 (candy) ──
  * 사탕 환전의 반대. 🪙CANDY_COINS 에 🍬1, 하루 CANDY_MAX 개까지. 사탕 → 코인(🍬1 → 🪙5)보다
@@ -64,7 +67,9 @@
  *   POST /wallet/w0123456789ab/candy      코인 → 사탕 { key, day, n }    → { ...보기, got, paid }
  *   POST /wallet/w0123456789ab/redeem     조각으로 전설 받기 { key, line } → { ...보기, line }
  *   POST /wallet/w0123456789ab/swap       조각 바꾸기 { key, from, to }   → { ...보기 }
- *   POST /wallet/w0123456789ab/quiz       개발 퀴즈 { key, day, picks[] }  → { ...보기, got, bonus, streak }
+ *   POST /wallet/w0123456789ab/quiz       개발 퀴즈 { key, day, picks[], shield(방어권을 쓴 문제 자리 · 없으면 -1) }
+ *                                                                   → { ...보기, got, bonus, streak, shieldUsed }
+ *   POST /wallet/w0123456789ab/shield     🛡 퀴즈 방어권 사기 { key }   → { ...보기, paid }
  *
  * debit · credit 은 밖에서 부를 수 없다 — walletRoute 가 넘기지 않고, 길드 객체(몰·주간 보상)만
  * 지갑 객체를 직접 부른다. debit 은 그래도 열쇠를 본다(사는 사람이 열쇠를 넘겨야 빠진다).
@@ -111,7 +116,9 @@ export const EXCHANGE_MAX = 5;
 export const CANDY_COINS = 20; // 코인 → 사탕 — 사탕 하나 값
 export const CANDY_MAX = 5; // 하루 사탕 몇 개까지
 export const QUIZ_COINS = [10, 25, 60]; // 🧠 개발 퀴즈 — 1 · 2 · 3문제째까지 맞히고 끝냈을 때(그 자리의 총액)
-export const QUIZ_STREAK = 7; // 첫 문제를 이만큼 연속으로 맞힐 때마다
+export const QUIZ_STREAK = 5; // 첫 문제를 이만큼 연속(평일)으로 맞힐 때마다 — 0.37.0 까지 7일
+export const QUIZ_SHIELD_COINS = 15; // 🛡 퀴즈 방어권 하나
+export const QUIZ_SHIELD_MAX = 5; // 모아 둘 수 있는 방어권
 export const QUIZ_STREAK_COINS = 30;
 const LOG_KEEP = 30;
 
@@ -154,6 +161,9 @@ export class Wallet {
       cbLeft: CANDY_MAX - ((w.cb || {}).n || 0), // 코인 → 사탕 오늘 남은 개수
       candyCoins: CANDY_COINS,
       shards: w.shards || {}, // 전설의 조각 { 라인: 개수 }
+      quizShield: w.quizShield || 0, // 🛡 퀴즈 방어권
+      quizShieldCoins: QUIZ_SHIELD_COINS,
+      quizShieldMax: QUIZ_SHIELD_MAX,
       shardNeed: SHARD_NEED,
       swapRate: SWAP_RATE,
       log: w.log.slice(-LOG_KEEP).reverse(),
@@ -281,17 +291,25 @@ export class Wallet {
       if (q.day === body.day) return json({ ...this.view(w), got: q.got || 0, bonus: q.bonus || 0, streak: q.streak || 0, again: true });
       if (q.day && body.day < q.day) return fail("날짜가 맞지 않습니다");
       const ok = picks.map((p, k) => p === QUIZ.questionFor(body.day, k).answer);
-      // 틀린 문제 다음으로는 갈 수 없다 — 틀린 게 마지막이 아니면 잘못 온 것
-      if (ok.slice(0, -1).some((x) => !x)) return fail("잘못된 답입니다");
-      const all = ok.every(Boolean);
-      const got = all ? QUIZ_COINS[picks.length - 1] : 0;
+      const last = picks.length - 1;
+      const sh = Number.isInteger(body.shield) && body.shield >= 0 && body.shield <= last ? body.shield : -1;
+      // 틀린 문제 다음으로는 갈 수 없다 — 🛡 방어권을 쓴 자리만 넘어갈 수 있다. 그 밖에 틀린 게 마지막이 아니면 잘못 온 것
+      if (ok.slice(0, -1).some((x, k) => !x && k !== sh)) return fail("잘못된 답입니다");
+      // 방어권 — 그 자리를 틀렸고 지갑에 하나 있어야 쓴다. 없으면(앱이 잘못 셌다) 거기서 틀린 것으로 끝
+      const shieldUsed = sh >= 0 && !ok[sh] && (w.quizShield || 0) > 0;
+      const right = ok.filter(Boolean).length;
+      const failed = (!ok[last] && last !== sh) || (sh >= 0 && !ok[sh] && !shieldUsed);
+      const all = right === picks.length;
+      const got = failed || !right ? 0 : QUIZ_COINS[right - 1];
+      if (shieldUsed) w.quizShield -= 1;
       let streak = 0;
-      if (ok[0]) streak = q.first && QUIZ.dayNum(body.day) - QUIZ.dayNum(q.first) === 1 ? (q.streak || 0) + 1 : 1;
+      // 연속 — 지난번 첫 문제를 맞힌 날이 바로 앞 평일(또는 그 뒤 주말 — 0.37.0 까지는 주말에도 풀었다)이면 이어진다
+      if (ok[0]) streak = q.first && q.first < body.day && q.first >= QUIZ.prevDay(body.day) ? (q.streak || 0) + 1 : 1;
       const bonus = ok[0] && streak % QUIZ_STREAK === 0 ? QUIZ_STREAK_COINS : 0;
       w.quiz = { day: body.day, got, bonus, streak, first: ok[0] ? body.day : q.first || "" };
       w.balance += got + bonus;
-      await this.save(w, got + bonus, `개발 퀴즈 ${all ? `${picks.length}문제` : "실패"}${bonus ? ` · ${streak}일 연속` : ""}`);
-      return json({ ...this.view(w), got, bonus, streak });
+      await this.save(w, got + bonus, `개발 퀴즈 ${got ? `${right}문제${shieldUsed ? " · 🛡" : ""}` : "실패"}${bonus ? ` · ${streak}일 연속` : ""}`);
+      return json({ ...this.view(w), got, bonus, streak, shieldUsed, all });
     }
 
     if (action === "exchange") {
@@ -304,6 +322,17 @@ export class Wallet {
       w.balance += n * EXCHANGE_RATE;
       await this.save(w, n * EXCHANGE_RATE, `사탕 ${n}개 환전`);
       return json({ ...this.view(w), got: n * EXCHANGE_RATE });
+    }
+
+    if (action === "shield") {
+      // 🛡 퀴즈 방어권 — 코인으로 하나씩
+      const have = w.quizShield || 0;
+      if (have >= QUIZ_SHIELD_MAX) return fail(`방어권은 ${QUIZ_SHIELD_MAX}개까지 모아 둘 수 있습니다`, 409);
+      if (w.balance < QUIZ_SHIELD_COINS) return fail(`코인이 모자랍니다 (🪙${w.balance} / 🪙${QUIZ_SHIELD_COINS})`, 402);
+      w.balance -= QUIZ_SHIELD_COINS;
+      w.quizShield = have + 1;
+      await this.save(w, -QUIZ_SHIELD_COINS, "🛡 퀴즈 방어권");
+      return json({ ...this.view(w), paid: QUIZ_SHIELD_COINS });
     }
 
     if (action === "candy") {
@@ -388,6 +417,6 @@ export async function walletRoute(request, env, id, action) {
     }
     return fail("지갑을 만들지 못했습니다. 다시 시도해 주세요", 503);
   }
-  if (!["checkin", "exchange", "sell", "buy", "candy", "redeem", "swap", "quiz"].includes(action || "") && action) return fail("모르는 요청입니다", 404);
+  if (!["checkin", "exchange", "sell", "buy", "candy", "redeem", "swap", "quiz", "shield"].includes(action || "") && action) return fail("모르는 요청입니다", 404);
   return walletStub(env, id).fetch("https://wallet/" + (action || "view"), { method: "POST", body: await request.text() });
 }

@@ -326,14 +326,27 @@ const BATTLE_REWARDS_PER_DAY = 5;
 /*
  * 🧠 오늘의 개발 퀴즈(quiz.js) — 스톱 앤 고. 하루 세 문제(쉬움 → 보통 → 어려움), 맞힐 때마다 판돈이 커진다.
  * 🛑 스톱하면 그 판돈을 받고, 틀리면 그날 판돈을 잃는다. 보상은 🪙 코인 — 판을 끝내면 고른 보기를 서버 지갑에
- * 보내고 서버가 채점해 넣는다(server/src/wallet.js quiz). 첫 문제를 7일 연속 맞히면 코인 더 + ⚡ 메가 에너지.
+ * 보내고 서버가 채점해 넣는다(server/src/wallet.js quiz). 첫 문제를 평일 5일 연속 맞히면 코인 더 + ⚡ 메가 에너지.
  * 코인 지갑이 서버에 있어서 출석처럼 온라인을 켰을 때만, 포켓몬 세계에서만 연다.
  * 서버에 못 보냈으면(오프라인) 다음 갱신 때 다시 보낸다 — 서버는 같은 날을 두 번 주지 않는다.
  * ⏱ 문제는 열어야 보이고 연 때부터 제한 시간(문제마다 15초)이 간다 — 넘기면 틀린 것(quiz.js LIMIT).
+ * 📅 주말은 쉰다 · 연속은 평일로. 🛡 방어권(서버 지갑, 코인으로 산다) — 틀린 문제 하나를 넘기고 다음 문제로.
  */
 const QUIZ_POTS = [10, 25, 60]; // 화면에 보일 판돈 — 서버 wallet.js QUIZ_COINS 와 같게
-const QUIZ_STREAK = 7;
+const QUIZ_STREAK = 5; // 서버 QUIZ_STREAK — 평일 연속
 const QUIZ_STREAK_COINS = 30; // 서버 QUIZ_STREAK_COINS
+const QUIZ_SHIELD_COINS = 15; // 서버 QUIZ_SHIELD_COINS — 지갑 보기에서 받으면 그것을 쓴다
+const QUIZ_SHIELD_MAX = 5;
+const quizShields = () => (save.quiz && save.quiz.shields) || 0;
+/** 🛡 지갑 보기에서 방어권 수를 받아 둔다(화면용 — 쓸 때는 서버가 다시 센다) */
+function quizShieldsFrom(r) {
+  if (!r || r.quizShield == null) return;
+  if (!save.quiz || typeof save.quiz !== "object") save.quiz = {};
+  const s = save.quiz;
+  // 오늘 판에서 쓴 방어권은 판을 보낼 때 서버가 뺀다 — 아직 안 보냈으면 미리 빼 둔 채로
+  s.shields = Math.max(0, r.quizShield - (s.sh != null && !s.paid ? 1 : 0));
+  if (r.quizShieldCoins) s.shieldCoins = r.quizShieldCoins;
+}
 const quizOn = () => !world.isDigimon && Boolean(onlineCfg().enabled);
 let quizSending = null;
 let quizTriedAt = 0;
@@ -347,11 +360,13 @@ async function quizClaim() {
     const e = await walletEnsure();
     if (!e.ok) return e;
     const day = s.day;
-    const r = await walletCall(`/${save.wallet.id}/quiz`, { key: save.wallet.key, day, picks: s.picks });
+    const r = await walletCall(`/${save.wallet.id}/quiz`, { key: save.wallet.key, day, picks: s.picks, shield: s.sh != null ? s.sh : -1 });
     if (!r.ok || save.quiz !== s || s.day !== day) return r;
     s.paid = true;
+    quizShieldsFrom(r);
     const got = [];
     if (r.got) got.push(`🪙${r.got}`);
+    if (s.sh != null && r.shieldUsed === false) got.push("🛡 방어권이 지갑에 없어 틀린 것으로 끝났어요");
     if (r.bonus) {
       const mega_ = !world.isDigimon && megaEnergy() < mega.MAX;
       if (mega_) save.megaEnergy = megaEnergy() + 1;
@@ -370,7 +385,7 @@ async function quizClaim() {
 }
 /** ⏱ 열어 둔 채 시간이 지난 문제는 틀린 것으로, 지난 날 스톱도 고도 안 하고 남겨 둔 판은 받은 것으로(앱을 끄고 자정이 지났을 때) */
 const quizSettle = () => {
-  const late = quiz.expire(save);
+  const late = quiz.expire(save, Date.now(), quizShields());
   return Boolean(quiz.settle(save, todayKey()) || late);
 };
 function quizView() {
@@ -378,7 +393,7 @@ function quizView() {
   const s = save.quiz || {};
   // 못 보낸 판 — 1분에 한 번만 다시 보낸다
   if (s.done && !s.paid && !quizSending && Date.now() - quizTriedAt > 60_000) quizClaim().catch(() => {});
-  return { ...quiz.view(save, todayKey(), QUIZ_POTS), on: quizOn(), paid: Boolean(s.paid) || !s.done, every: QUIZ_STREAK, bonus: QUIZ_STREAK_COINS, cur: "🪙" };
+  return { ...quiz.view(save, todayKey(), QUIZ_POTS), on: quizOn(), paid: Boolean(s.paid) || !s.done, every: QUIZ_STREAK, bonus: QUIZ_STREAK_COINS, cur: "🪙", shieldCoins: s.shieldCoins || QUIZ_SHIELD_COINS, shieldMax: QUIZ_SHIELD_MAX };
 }
 /** 판이 끝났을 때 — 코인을 받고 화면에 보낼 답을 만든다 */
 async function quizFinish(extra) {
@@ -392,12 +407,12 @@ async function quizAnswer(i) {
   quizSettle();
   const old = save.quiz;
   if (old && old.day !== todayKey() && old.done && !old.paid) await quizClaim().catch(() => {}); // 어제 판을 먼저 보낸다
-  const r = quiz.answer(save, todayKey(), i);
+  const r = quiz.answer(save, todayKey(), i, Date.now(), quizShields());
   if (r.already) return { ok: false, reason: "오늘 퀴즈는 끝났습니다. 내일 새 문제가 나옵니다", quiz: quizView() };
   if (r.closed) return { ok: false, reason: "문제를 먼저 열어 주세요" };
   if (r.early) return { ok: false, reason: "아직 시간이 남았어요" };
   if (r.bad) return { ok: false, reason: "보기를 골라 주세요" };
-  const extra = { right: r.ok, k: r.k, result: r.result, lost: r.ok ? 0 : quiz.potAt(QUIZ_POTS, r.lost), timeout: Boolean(r.timeout) };
+  const extra = { right: r.ok, k: r.k, result: r.result, lost: r.ok ? 0 : quiz.potAt(QUIZ_POTS, r.lost), timeout: Boolean(r.timeout), pend: Boolean(r.pend) };
   if (r.done) return quizFinish(extra);
   writeSave();
   refresh(true);
@@ -410,11 +425,39 @@ async function quizOpen() {
   const old = save.quiz;
   if (old && old.day !== todayKey() && old.done && !old.paid) await quizClaim().catch(() => {}); // 어제 판을 먼저 보낸다
   const r = quiz.open(save, todayKey());
+  if (r.off) return { ok: false, reason: "주말에는 퀴즈가 쉽니다. 월요일에 새 문제가 나옵니다", quiz: quizView() };
   if (r.already) return { ok: false, reason: "오늘 퀴즈는 끝났습니다. 내일 새 문제가 나옵니다", quiz: quizView() };
   if (r.bad) return { ok: false, reason: "지금은 열 수 없습니다" };
   writeSave();
   refresh(true);
   return { ok: true, quiz: quizView() };
+}
+/** 🛡 틀린 뒤 — 방어권을 쓸지(use) 말지. 쓰면 하나를 미리 빼 두고(서버는 판을 보낼 때 뺀다) 다음 문제로 */
+async function quizShieldUse(use) {
+  if (!quizOn()) return { ok: false, reason: "온라인 기능을 켜면 개발 퀴즈를 풀 수 있습니다(코인 지갑)" };
+  quizSettle();
+  if (use && quizShields() < 1) return { ok: false, reason: "방어권이 없습니다", quiz: quizView() };
+  const r = quiz.shield(save, todayKey(), Boolean(use));
+  if (r.bad) return { ok: false, reason: "지금은 방어권을 쓸 수 없습니다", quiz: quizView() };
+  if (r.used) save.quiz.shields = quizShields() - 1;
+  const extra = { used: r.used, result: r.result, stage: r.stage, lost: r.used ? 0 : quiz.potAt(QUIZ_POTS, r.stage) };
+  if (r.done) return quizFinish(extra);
+  writeSave();
+  refresh(true);
+  return { ok: true, ...extra, got: [], quiz: quizView() };
+}
+/** 🛡 방어권 사기 — 코인은 서버 지갑에서 빠진다 */
+async function quizShieldBuy() {
+  if (!quizOn()) return { ok: false, reason: "온라인 기능을 켜면 개발 퀴즈를 풀 수 있습니다(코인 지갑)" };
+  const e = await walletEnsure();
+  if (!e.ok) return e;
+  const r = await walletCall(`/${save.wallet.id}/shield`, { key: save.wallet.key });
+  if (!r.ok) return r;
+  quizShieldsFrom(r);
+  coinCache = { balance: r.balance, at: Date.now() };
+  writeSave();
+  refresh(true);
+  return { ok: true, paid: r.paid, balance: r.balance, quiz: quizView() };
 }
 /** 🛑 스톱 — 맞힌 데까지의 판돈을 받는다 */
 async function quizStop() {
@@ -2282,6 +2325,7 @@ async function walletInfo() {
   const r = await walletCall("/" + save.wallet.id, { key: save.wallet.key });
   if (!r.ok) return r;
   decoFrom(r);
+  quizShieldsFrom(r); // 🛡 퀴즈 방어권 수
   const today = dayKey(new Date());
   markCheckin(r.checkin === today);
   return {
@@ -6563,6 +6607,8 @@ app.whenReady().then(async () => {
   ipcMain.handle("wallet-info", () => walletInfo());
   ipcMain.handle("wallet-checkin", () => walletCheckin());
   ipcMain.handle("quiz-open", () => quizOpen());
+  ipcMain.handle("quiz-shield", (_e, use) => quizShieldUse(Boolean(use))); // 🛡 틀린 뒤 방어권 쓰기 · 그만하기
+  ipcMain.handle("quiz-shield-buy", () => quizShieldBuy()); // 🛡 방어권 사기
   ipcMain.handle("quiz-answer", (_e, i) => quizAnswer(i));
   ipcMain.handle("quiz-stop", () => quizStop());
   ipcMain.handle("quiz-day", (_e, day) => { // 🌱 잔디에서 고른 지난 날
