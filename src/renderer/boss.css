@@ -7,7 +7,7 @@
 @media (min-width: 900px) { .bs-wrap { grid-template-columns: minmax(0, 1fr) 250px; } }
 
 /* 방 — 그림(320×180)을 그대로 늘린다. 아이들 · 보스는 % 자리 */
-.bs-room { position: relative; aspect-ratio: 16 / 9; border-radius: 11px; overflow: hidden; border: 1px solid var(--line); background: #3b3631; user-select: none; }
+.bs-room { position: relative; isolation: isolate; aspect-ratio: 16 / 9; border-radius: 11px; overflow: hidden; border: 1px solid var(--line); background: #3b3631; user-select: none; }
 .bs-room canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 .bs-bar { position: absolute; right: 3%; top: 4%; width: 46%; z-index: 2000; }
 .bs-bar .nm { display: flex; gap: 6px; align-items: baseline; font-size: 12px; color: #f1efe8; text-shadow: 0 1px 0 #000; }
@@ -76,6 +76,9 @@
 .bs-ghost { position: fixed; z-index: 99999; width: 70px; transform: translate(-50%, -50%); pointer-events: none; opacity: .9; box-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
 .bs-shelf-hd { margin: 8px 0 4px; }
 .bs-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 5px; max-height: 210px; overflow-y: auto; padding: 2px; }
+.bs-shelf::-webkit-scrollbar, .bs-log::-webkit-scrollbar { width: 6px; }
+.bs-shelf::-webkit-scrollbar-thumb, .bs-log::-webkit-scrollbar-thumb { background: #33363f; border-radius: 99px; }
+.bs-shelf::-webkit-scrollbar-track, .bs-log::-webkit-scrollbar-track { background: transparent; }
 
 .bs-log { margin-top: 8px; max-height: 150px; overflow-y: auto; font-size: 11px; line-height: 1.5; background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 6px 8px; }
 .bs-log:empty { display: none; }

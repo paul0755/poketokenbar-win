@@ -2,11 +2,13 @@
 /**
  * ❓ 가이드 — 위 탭 줄 📢 왼쪽의 ❓ 를 누르면 뜨는 온보딩 창.
  *
- * 화면마다 실제 앱을 찍은 그림(guide/*.webp, 400px 창 기준 2배) 위에 빨간 번호 상자를 두고,
- * 아래에 같은 번호로 "이건 무슨 기능"을 적는다. ◀ ▶ · 점 · ← → 키로 넘기고, "이 화면으로"를 누르면 그 탭으로 간다.
+ * 화면마다 실제 앱을 찍은 그림(guide/*.webp, 400px 창 기준 2배) 위에 번호 상자를 두고,
+ * 아래에 같은 번호로 "이건 무슨 기능"을 적는다. 번호 줄에 손을 올리면 그림이 그 자리로 따라가 밝히고, 누르면 그대로 붙잡아 둔다.
+ * 위 차례 · 이전/다음 · ← → 키로 넘기고, "이 화면 열기"를 누르면 그 탭으로 간다. 모양은 guide.css.
  * 처음 켠 사람에게는 한 번 저절로 뜬다(localStorage ptbGuideSeen).
  *
  * 상자 b: [왼쪽, 위, 너비, 높이] — 그림에 대한 % (그림을 다시 찍으면 같이 다시 잰다)
+ * 번호표는 상자 왼쪽 위 — 왼쪽이 비어 있으면(왼쪽 끝 상자 · out: 1) 상자 밖에 둔다
  * 그림의 토큰 양 · 원화는 견본 값이다.
  */
 (function () {
@@ -14,7 +16,7 @@
 
   const PAGES = [
     {
-      img: "nav", t: "👋 둘러보기", sub: "탭 줄 — 어디에 무엇이 있나",
+      img: "nav", flat: 1, t: "👋 둘러보기", sub: "탭 줄 — 어디에 무엇이 있나",
       items: [
         { b: [1.5, 5.83, 61.5, 24], n: "화면 탭", d: "홈 · 상점 · 박스 · 방 · 보스 · 배틀 · 도감. Claude Code · Codex 로 쓴 토큰만큼 아이가 자라고 사탕(🍬)이 쌓입니다" },
         { b: [63.86, 6.17, 9.81, 23.33], n: "🌏 세계 바꾸기", d: "포켓몬 세계 ⇄ 디지털 월드. 세계마다 박스 · 도감 · 화폐 · 방이 따로입니다" },
@@ -29,15 +31,15 @@
         { b: [3, 0.82, 92, 53.52], n: "키우는 아이", d: "쓴 토큰만큼 자랍니다. 마스터에 닿으면 도감에 졸업 기록이 남고 공짜 뽑기를 받습니다" },
         { b: [28.5, 22.24, 48.1, 11.85], n: "버닝 타임 · 사탕 타임", d: "10~16시 · 18~24시에 쓴 토큰은 사탕이 ×1.5. 띠에 끝나는 시각이 나옵니다" },
         { b: [28.5, 38.85, 66, 12.68], n: "레벨 · 타입 · 성격", d: "아래 줄은 도감에 오른 수와 졸업한 수" },
-        { b: [3, 62.27, 92, 22.3], n: "진화 트리", d: "다음 진화까지 남은 토큰. ★ 가 마지막 모습입니다" },
-        { b: [3, 83.16, 92, 15.26], n: "바탕화면 펫", d: "키우는 아이가 바탕화면을 돌아다닙니다. 숨기기로 감춥니다" },
+        { b: [3, 62.27, 92, 21.6], n: "진화 트리", d: "다음 진화까지 남은 토큰. ★ 가 마지막 모습입니다" },
+        { b: [3, 84.7, 92, 13.7], n: "바탕화면 펫", d: "키우는 아이가 바탕화면을 돌아다닙니다. 숨기기로 감춥니다" },
       ],
     },
     {
       img: "tokens", t: "🏠 홈", sub: "토큰 기록", go: ["home"],
       items: [
         { b: [3, 8.33, 92, 14.17], n: "오늘 쓴 토큰", d: "오른쪽은 💸 원화 어림(Claude API 정가 기준)" },
-        { b: [13.65, 22.78, 52.45, 6.11], n: "이번 주 · 이번 달", d: "주는 월요일부터 셉니다" },
+        { b: [3, 22.78, 71, 6.11], n: "이번 주 · 이번 달", d: "주는 월요일부터 셉니다" },
         { b: [56.92, 33.82, 14.69, 8.06], n: "출석", d: "하루 한 번 🪙 코인. 온라인 기능을 켰을 때만" },
         { b: [71.36, 33.82, 23.64, 8.06], n: "주간 리포트", d: "요일 · 시간대별로 언제 많이 썼나. 지난 리포트 12주까지" },
         { b: [3, 51.25, 92, 19.24], n: "이번 달 일별", d: "막대를 누르면 그날 쓴 양과 순위가 나옵니다. 아래로 내리면 Claude Code · Codex 따로" },
@@ -48,8 +50,8 @@
       items: [
         { b: [3, 1.76, 19.18, 8.92], n: "상점", d: "사탕으로 알 · 이상한사탕 · 메가스톤 · 폼 도구 · 기술머신 · 특성캡슐을 삽니다. 포켓몬 팔기도 여기" },
         { b: [21.93, 1.76, 23.23, 8.92], n: "길드 몰", d: "길드원끼리 포켓몬을 🪙 코인으로 사고팝니다. 산 아이는 교환 진화도 합니다" },
-        { b: [44.91, 1.76, 29.23, 8.92], n: "오늘의 퀴즈", d: "하루 세 문제(쉬움 → 보통 → 어려움). 맞힐 때마다 🛑 스톱 또는 ▶ 고 — 틀리면 그날 판돈을 잃습니다" },
-        { b: [86.08, 3.67, 8.92, 5.11], n: "🪙 코인", d: "출석 · 퀴즈 · 길드 목표 · 팔기로 모으는 온라인 화폐" },
+        { b: [44.91, 1.76, 29.23, 8.92], n: "오늘의 퀴즈", d: "평일마다 세 문제, 문제당 15초. 맞힐 때마다 🛑 스톱 또는 ▶ 고 — 틀리면 판돈을 잃지만 🛡 방어권이 있으면 한 번 넘깁니다" },
+        { b: [86.08, 3.67, 8.92, 5.11], out: 1, n: "🪙 코인", d: "출석 · 퀴즈 · 길드 목표 · 팔기로 모으는 온라인 화폐" },
         { b: [3, 11.38, 92, 33.22], n: "쓸 수 있는 사탕", d: "토큰을 쓰면 쌓입니다. 다음 사탕까지 남은 양도 여기" },
         { b: [3, 45.07, 92, 19.78], n: "알", d: "사서 새 아이를 데려옵니다. 슈퍼 · 희귀 알은 별이 높고, 전설의 알은 아직 없는 전설부터" },
       ],
@@ -75,7 +77,7 @@
     {
       img: "detail2", t: "📦 박스", sub: "아이 상세 ②", go: ["box"],
       items: [
-        { b: [70.57, 1.01, 20.93, 5.19], n: "💿 기술 관리", d: "결투 · 펫이 쓸 기술 넷을 고르고, 잊고, 상점 기술머신으로 가르칩니다" },
+        { b: [70.57, 1.01, 20.93, 5.19], out: 1, n: "💿 기술 관리", d: "결투 · 펫이 쓸 기술 넷을 고르고, 잊고, 상점 기술머신으로 가르칩니다" },
         { b: [6.5, 6.2, 85, 20.08], n: "지금 쓰는 기술", d: "타입 · 배운 레벨 · 위력" },
         { b: [6.5, 42.51, 68.14, 5.7], n: "🍓 나무열매", d: "먹이면 한동안 토큰을 두 배로 쳐 줍니다. 좋아하는 맛이면 더 오래, 싫어하는 맛은 안 먹습니다" },
         { b: [6.5, 58.36, 85, 16.82], n: "🔄 폼 체인지", d: "폼 도구가 있으면 눌러서 바꿉니다 — 로토무 · 영물폼 · 쉐이미 · 오리진폼 · 🧬 큐레무 합체" },
@@ -83,7 +85,7 @@
       ],
     },
     {
-      img: "room", t: "🏡 방", go: ["room", SV("rmSwitch", "mine")],
+      img: "room", t: "🛋️ 방", go: ["room", SV("rmSwitch", "mine")],
       items: [
         { b: [3, 1.64, 20.23, 8.33], n: "내 방", d: "가구를 사서 놓고 끌어 옮깁니다" },
         { b: [22.98, 1.64, 45.16, 8.33], n: "길드 · 길드 목록", d: "내 길드와, 코드 없이 골라 들어가는 길드 목록 · 길드 랭킹" },
@@ -124,14 +126,14 @@
       img: "dex", t: "📖 도감", go: ["dex", SV("dxSwitch", "dex")],
       items: [
         { b: [21.93, 1.64, 22.18, 8.33], n: "⚔️ 상성표", d: "타입끼리 몇 배인지 한눈에" },
-        { b: [12, 11.51, 38.36, 4.93], n: "모은 수", d: "만난 종 · 가진 종 · 졸업한 종" },
+        { b: [3, 11.51, 48, 4.93], n: "모은 수", d: "만난 종 · 가진 종 · 졸업한 종" },
         { b: [3, 16.78, 92, 4.61], n: "희귀도", d: "등급별로 몇 종 모았나" },
         { b: [3, 22.26, 92, 7.4], n: "골라 보기", d: "전체 · 보유 · 만난 것" },
         { b: [3, 30.32, 92, 69.68], n: "도감 칸", d: "누르면 그 종의 정보. 💎 는 메가진화하는 종" },
       ],
     },
     {
-      t: "✨ 더 알아두기",
+      flat: 1, t: "✨ 더 알아두기",
       tips: [
         ["🌐", "온라인 기능", "길드 · 레이드 · 길드 몰 · 실시간 결투 · 출석 · 퀴즈는 ⚙ 설정 › 온라인 기능을 켜야 보입니다. 토큰 사용 기록(로그)은 보내지 않습니다"],
         ["🦖", "디지털 월드", "🌏⇄ 로 건너가면 디지타마 · 💠 비트 · 디지몬 153종 · 합체(조그레스) · 필드 배틀"],
@@ -144,30 +146,53 @@
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  // 글자 속 단축키는 자판 모양으로
+  const rich = (s) => esc(s).replace(/Ctrl \+ Alt \+ P/g, "<kbd>Ctrl + Alt + P</kbd>").replace(/⚙ 설정/g, "⚙\u00a0설정");
+  /** "🏠 홈" → ["🏠", "홈"] */
+  const cut = (t) => { const i = t.indexOf(" "); return [t.slice(0, i), t.slice(i + 1)]; };
+  // 차례 — 제목이 같은 쪽끼리 한 칸(홈 2쪽 · 박스 3쪽)
+  const TOC = [];
+  PAGES.forEach((p, i) => { const l = TOC[TOC.length - 1]; if (l && l.t === p.t) l.pages.push(i); else TOC.push({ t: p.t, pages: [i] }); });
+
   let at = 0;
   let world = "poke";
+  let pin = null; // 눌러서 붙잡아 둔 번호
 
-  function render() {
+  /** @param dir 넘긴 쪽 — 1 다음(오른쪽에서) · -1 이전 */
+  function render(dir = 1) {
     const p = PAGES[at];
-    $("gdT").innerHTML = `${esc(p.t)}${p.sub ? ` <small>${esc(p.sub)}</small>` : ""}`;
-    $("gdN").textContent = `${at + 1} / ${PAGES.length}`;
+    pin = null;
+    $("gdT").innerHTML = `${esc(cut(p.t)[1])}${p.sub ? `<small>${esc(p.sub)}</small>` : ""}`;
+    $("gdN").innerHTML = `<b>${at + 1}</b> / ${PAGES.length}`;
+    $("gdToc").innerHTML = TOC.map((c) => {
+      const [ic, nm] = cut(c.t);
+      const on = c.pages.includes(at);
+      const seg = on && c.pages.length > 1 ? `<div class="seg">${c.pages.map((k) => `<i class="${k === at ? "on" : ""}"></i>`).join("")}</div>` : "";
+      return `<button class="${on ? "on" : c.pages[0] < at ? "seen" : ""}" data-p="${c.pages[0]}" title="${esc(nm)}" aria-label="${esc(nm)}"${on ? ' aria-current="page"' : ""}><span>${ic}</span>${seg}</button>`;
+    }).join("");
     let body = "";
     if (p.img) {
       const boxes = p.items.map((it, i) => {
         const [x, y, w, h] = it.b;
-        return `<i class="gb" data-i="${i}" style="left:${x}%;top:${y}%;width:${w}%;height:${h}%"><b>${i + 1}</b></i>`;
+        return `<i class="gb${it.out || x < 8 ? " out" : ""}" data-i="${i}" style="left:${x}%;top:${y}%;width:calc(${w}% - 2px);height:calc(${h}% - 2px)"><b>${i + 1}</b></i>`;
       }).join("");
-      body += `<div class="gshot"><img src="guide/${p.img}.webp" alt="" draggable="false">${boxes}</div>`;
-      body += `<ol class="glist">${p.items.map((it, i) => `<li data-i="${i}"><b class="gnum">${i + 1}</b><div><b>${esc(it.n)}</b><span>${esc(it.d)}</span></div></li>`).join("")}</ol>`;
+      body += `<div class="gshot"><div class="pan"><div class="im"><img src="guide/${p.img}.webp" alt="" draggable="false">${boxes}</div></div></div><div class="gtext">`;
+      body += `<ol class="glist">${p.items.map((it, i) => `<li data-i="${i}"><i class="gnum">${i + 1}</i><div><span class="nm">${esc(it.n)}</span><span class="ds">${rich(it.d)}</span></div></li>`).join("")}</ol>`;
       if (world === "digi") body += `<div class="gnote">그림은 포켓몬 세계 기준입니다 — 디지털 월드도 자리는 같습니다</div>`;
+      body += "</div>";
     } else {
-      body += `<ul class="gtips">${p.tips.map(([i, n, d]) => `<li><span class="ic">${i}</span><div><b>${esc(n)}</b><span>${esc(d)}</span></div></li>`).join("")}</ul>`;
+      body += `<div class="gtext"><ul class="gtips">${p.tips.map(([i, n, d]) => `<li><span class="ic">${i}</span><div><span class="nm">${esc(n)}</span><span class="ds">${rich(d)}</span></div></li>`).join("")}</ul></div>`;
     }
-    $("gdBody").innerHTML = body;
-    $("gdBody").scrollTop = 0;
-    $("gdDots").innerHTML = PAGES.map((_, i) => `<button class="${i === at ? "on" : ""}" data-p="${i}" title="${esc(PAGES[i].t + (PAGES[i].sub ? " · " + PAGES[i].sub : ""))}"></button>`).join("");
+    $("gdBody").classList.remove("focusing");
+    $("gdBody").innerHTML = `<div class="gpage${p.flat ? " flat" : ""}" style="--from:${dir * 10}px">${body}</div>`;
+    const sc = $("gdBody").querySelector(".pan");
+    if (sc) {
+      sc.addEventListener("scroll", more, { passive: true });
+      sc.querySelector("img").addEventListener("load", more);
+      more();
+    }
     $("gdPrev").disabled = at === 0;
-    $("gdNext").textContent = at === PAGES.length - 1 ? "다 봤어요 ✓" : "다음 ▶";
+    $("gdNext").textContent = at === PAGES.length - 1 ? "다 봤어요 ✓" : "다음";
     $("gdGo").hidden = !p.go || !canGo(p.go);
   }
 
@@ -196,28 +221,60 @@
     try { localStorage.setItem("ptbGuideSeen", "1"); } catch {}
   }
   function close() { $("guideOv").hidden = true; }
-  const step = (d) => { const n = at + d; if (n < 0) return; if (n >= PAGES.length) return close(); at = n; render(); };
+  const step = (d) => { const n = at + d; if (n < 0) return; if (n >= PAGES.length) return close(); at = n; render(d); };
 
-  // 번호 줄에 손을 올리면 그 상자만 밝게(그림 상자를 눌러도 같은 줄로)
+  /** 그림 아래쪽이 더 있으면 끝을 흐리게 */
+  function more() {
+    const sc = $("gdBody").querySelector(".pan");
+    if (sc) sc.parentElement.classList.toggle("more", sc.scrollHeight - sc.clientHeight - sc.scrollTop > 6);
+  }
+  /** 그림을 굴려 그 상자가 다 보이게 — 상자가 더 크면 위쪽부터 */
+  function pan(i) {
+    const sc = $("gdBody").querySelector(".pan"), box = sc && sc.querySelector(`.gb[data-i="${i}"]`);
+    if (!box) return;
+    const top = box.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+    const h = box.offsetHeight, view = sc.clientHeight;
+    if (top - 14 >= sc.scrollTop && top + h + 10 <= sc.scrollTop + view) return;
+    sc.scrollTo({ top: h + 28 > view ? top - 14 : top - (view - h) / 2, behavior: "smooth" });
+  }
+
+  // 번호 줄에 손을 올리면 그 자리만 밝게, 누르면 붙잡아 둔다(다시 누르면 놓는다). 그림 상자도 같다
   function focus(i) {
-    for (const el of $("gdBody").querySelectorAll(".gb, .glist li")) el.classList.toggle("hot", i != null && el.dataset.i === String(i));
+    for (const el of $("gdBody").querySelectorAll(".gb, .glist li")) {
+      el.classList.toggle("hot", i != null && el.dataset.i === String(i));
+      el.classList.toggle("pin", pin != null && el.dataset.i === String(pin));
+    }
     $("gdBody").classList.toggle("focusing", i != null);
   }
-  $("gdBody").addEventListener("mouseover", (e) => { const el = e.target.closest("[data-i]"); focus(el ? el.dataset.i : null); });
-  $("gdBody").addEventListener("mouseleave", () => focus(null));
-  $("gdBody").addEventListener("click", (e) => {
-    const b = e.target.closest(".gb");
-    if (!b) return;
-    const li = $("gdBody").querySelector(`.glist li[data-i="${b.dataset.i}"]`);
-    if (li) li.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    focus(b.dataset.i);
+  $("gdBody").addEventListener("mouseover", (e) => {
+    const el = e.target.closest("[data-i]");
+    focus(el ? el.dataset.i : pin);
+    if (el && el.matches("li")) pan(el.dataset.i); // 그림 위에서는 굴리지 않는다 — 손 밑이 움직이면 헷갈린다
   });
+  $("gdBody").addEventListener("mouseleave", () => { focus(pin); if (pin != null) pan(pin); });
+  $("gdBody").addEventListener("click", (e) => {
+    const el = e.target.closest("[data-i]");
+    if (!el) { pin = null; return focus(null); }
+    const i = el.dataset.i;
+    pin = pin === i ? null : i;
+    focus(pin);
+    if (pin == null) return;
+    if (el.matches("li")) return pan(i);
+    const li = $("gdBody").querySelector(`.glist li[data-i="${i}"]`);
+    if (li) li.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+  window.addEventListener("resize", more);
   $("guideBtn").addEventListener("click", () => open());
   $("gdPrev").addEventListener("click", () => step(-1));
   $("gdNext").addEventListener("click", () => step(1));
   $("gdX").addEventListener("click", close);
   $("gdGo").addEventListener("click", () => { const p = PAGES[at]; if (p.go) { go(p.go); close(); } });
-  $("gdDots").addEventListener("click", (e) => { const b = e.target.closest("button[data-p]"); if (b) { at = Number(b.dataset.p); render(); } });
+  $("gdToc").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-p]");
+    if (!b) return;
+    const n = Number(b.dataset.p), d = n < at ? -1 : 1;
+    at = n; render(d);
+  });
   $("guideOv").addEventListener("click", (e) => { if (e.target === $("guideOv")) close(); });
   document.addEventListener("keydown", (e) => {
     if ($("guideOv").hidden) return;

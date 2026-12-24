@@ -1,6 +1,7 @@
 /* 미니룸 — room.js. 이름이 겹치지 않게 전부 rm- 로 시작한다 */
 
 .rm-room {
+  isolation: isolate; /* 가구 · 포켓몬의 z-index(~6000)를 방 안에 가둔다 — 가이드 같은 창 위로 튀어나오지 않게 */
   container-type: inline-size;
   position: relative; width: 100%; aspect-ratio: 16 / 10;
   border-radius: 12px; overflow: hidden; border: 2px solid #0b0c10;
