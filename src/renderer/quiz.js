@@ -140,7 +140,7 @@
   function grass() {
     const got = new Map((qz.grass || []).map(([d, n, r]) => [d, { n, r }]));
     const start = shift(qz.day, -wday(qz.day) - (WEEKS - 1) * 7);
-    let cells = "", months = "", lastM = -9;
+    let cells = "", months = "", lastM = -9; // 첫 열은 곧 다음 달이 오면 이름을 비운다 — 겹쳐서 다음 달이 빠지지 않게
     let played = 0, clear = 0;
     for (const [d, g] of got) if (d >= start) { played++; if (g.n >= 3) clear++; }
     for (let w = 0; w < WEEKS; w++) {
@@ -149,7 +149,7 @@
         const d = shift(start, w * 7 + r);
         if (d > qz.day) { cells += `<i class="qzg blank"></i>`; continue; }
         const [, mm, dd] = d.split("-").map(Number);
-        if ((dd === 1 || (w === 0 && r === 0)) && w - lastM >= 3) { label = `${mm}월`; lastM = w; }
+        if ((dd === 1 || (w === 0 && r === 0 && Number(shift(d, 20).split("-")[1]) === mm)) && w - lastM >= 3) { label = `${mm}월`; lastM = w; }
         const g = got.get(d);
         if (!g && (r === 0 || r === 6)) { cells += `<i class="qzg off" title="${dayLabel(d)} · 주말 — 쉬는 날"></i>`; continue; } // 📅 주말
         const lv = !g ? "g0" : g.n >= 3 ? "g3" : g.n === 2 ? "g2" : g.n === 1 ? "g1" : "gx"; // gx — 풀었지만 하나도 못 맞힘
@@ -159,7 +159,8 @@
       }
       months += `<span>${label}</span>`;
     }
-    const wk = ["", "월", "", "수", "", "금", ""].map((t) => `<span>${t}</span>`).join("");
+    // 맨 앞 빈 칸은 위의 월 이름 줄 자리 — 빼면 요일이 한 줄씩 밀린다
+    const wk = `<span></span>${DAYS.map((t, r) => `<span${r === 0 || r === 6 ? ' class="off"' : ""}>${t}</span>`).join("")}`;
     return `<div class="qzgrass" style="--w:${WEEKS}">
       <div class="qzgh"><b>🌱 퀴즈 잔디</b><span><b>${played}</b>일 풀었어요${clear ? ` · 🏆 <b>${clear}</b>일 올클리어` : ""}</span></div>
       <div class="qzgbody"><div class="qzgw">${wk}</div><div class="qzgmain"><div class="qzgm">${months}</div><div class="qzgg">${cells}</div></div></div>
