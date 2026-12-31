@@ -6850,6 +6850,10 @@ app.whenReady().then(async () => {
    * 넣자마자 몇 개가 잡혔는지 보여야 맞게 넣었는지 알 수 있다.
    */
   ipcMain.handle("set-log-root", async (_e, { src, path: p, remove }) => {
+  ipcMain.handle("mon-tree", (_e, id) => {
+    const m = box.find(save.box, id);
+    return m && !isEggMon(m) ? buildTree(m, box.effOf(m, growthSpeed())) : [];
+  });
     if (src !== "claude" && src !== "codex") return pathReport();
     const roots = save.logRoots || (save.logRoots = { claude: [], codex: [] });
     if (!Array.isArray(roots[src])) roots[src] = [];

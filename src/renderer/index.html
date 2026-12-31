@@ -655,6 +655,10 @@
   .prof .nick input:focus { outline: none; border-color: var(--accent); }
   .prof .nick button { flex: none; padding: 4px 9px; font-size: 10.5px; }
   .bx .nm .sp { margin-left: 5px; font-size: 10px; font-weight: 400; color: var(--muted); }
+  /* 진화 트리 — 홈의 것과 같은 칸. 그림을 받기 전에도 자리를 잡아 둬 아래가 밀리지 않게 */
+  .prof .evt { min-height: 108px; margin-bottom: 11px; }
+  .prof .evt h5 { display: flex; align-items: baseline; gap: 8px; margin-top: 0; }
+  .prof .evt h5 span { margin-left: auto; min-width: 0; font-weight: 400; color: var(--muted); text-align: right; }
   .prof .abil { font-size: 10px; color: var(--muted); line-height: 1.5; }
   .prof .abil b { color: var(--text); }
   .prof .abil .abb { color: #c9a4ff; font-weight: 700; } /* ✨ 결투에서 하는 일 */
@@ -793,7 +797,7 @@
     #boxList .prof, #boxList .note { grid-column: 1 / -1; }
     /* 상세는 한 줄을 통째로 쓴다 — 능력치 막대가 끝없이 늘어지지 않게 두 단으로 흘린다 */
     #boxList .prof { columns: 2; column-gap: 26px; }
-    #boxList .prof .hd, #boxList .prof .abil, #boxList .prof .nick { column-span: all; }
+    #boxList .prof .hd, #boxList .prof .abil, #boxList .prof .nick, #boxList .prof .evt { column-span: all; }
     #boxList .prof .stat, #boxList .prof .mv, #boxList .prof .feed { break-inside: avoid; }
     #boxList .prof h5 { break-after: avoid; }
     /* 결투는 두 칸이 마주 봐야 해서 너무 벌어지지 않게 */

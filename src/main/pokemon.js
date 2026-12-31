@@ -342,7 +342,7 @@ function evolutionTree(lineIndex, total, opts = {}) {
     const ev = formOf(L.ids[i], opts); // 🌅 각성의돌로 갈린 아이는 진화 줄에도 엘레이드 · 눈여아로(폼 체인지는 원래 모습 그대로)
     const evo = ev && ev.evo ? ev : null;
     const dexId = evo ? evo.id : L.ids[i];
-    const isShiny = S[i].key === "master" && !opts.plain;
+    const isShiny = (S[i].key === "master" && !opts.plain) || Boolean(opts.shiny); // describe 와 같게 — 태어난 이로치는 모든 모습이
     const prev = nodes[nodes.length - 1];
     if (prev && prev.dexId === dexId && S[i].key !== "master") { // 마스터는 빛가림돌로 같은 색이어도 따로 세운다
       // 같은 종이 이어진다 — 노드를 늘리지 않고 도달 여부만 갱신한다

@@ -206,23 +206,8 @@ function renderHome(s) {
   // 진화 트리. 못 간 단계도 숨기지 않는다 —
   // 뭐가 나올지 보이는 게 계속 쓰게 만드는 동기다.
   const tree = s.tree || [];
-  $("chain").innerHTML = tree
-    .map((n, i) => {
-      const cls = ["node", n.reached ? "reached" : "", n.current ? "current" : ""].join(" ");
-      // 🦖 디지몬의 앞길은 아직 안 정해졌다(쓰는 대로 갈린다) — 알이 아니라 "?"
-      const pic = n.url ? `<img src="${n.url}" alt="">` : n.unknown ? '<div class="unk">?</div>' : window.eggSvg(42);
-      const at = n.at === 0 ? "시작" : fmt(n.at);
-      return (
-        (i ? '<span class="arrow">▸</span>' : "") +
-        `<div class="${cls}">${pic}<div class="nm">${n.name}${n.isShiny ? " ★" : ""}</div><div class="at">${at}</div></div>`
-      );
-    })
-    .join("");
-  // 다음 단계가 남았으면 그것만 짚어 준다. 표 전체를 다시 설명할 필요는 없다.
-  const next = tree.find((n) => !n.reached);
-  $("treeNote").textContent = next
-    ? next.unknown ? "다음 모습은 쓰는 대로 갈립니다" : "다음 " + next.name
-    : tree.length ? "끝까지 왔습니다" : "";
+  $("chain").innerHTML = chainHtml(tree);
+  $("treeNote").textContent = chainNote(tree);
 
   // 펫 줄
   const purl = s.petAnimUrl || s.petStillUrl;
@@ -315,6 +300,55 @@ function renderHome(s) {
  * "얘를 띄우려면 어디로 가야 하지"를 매번 생각하게 된다.
  */
 let openProfile = null; // 펼쳐 둔 개체 id
+
+/** 진화 트리의 칸들 — 홈과 박스 상세가 같이 쓴다(main 의 buildTree) */
+function chainHtml(tree) {
+  return tree
+    .map((n, i) => {
+      const cls = ["node", n.reached ? "reached" : "", n.current ? "current" : ""].join(" ");
+      // 🦖 디지몬의 앞길은 아직 안 정해졌다(쓰는 대로 갈린다) — 알이 아니라 "?"
+      const pic = n.url ? `<img src="${n.url}" alt="">` : n.unknown ? '<div class="unk">?</div>' : window.eggSvg(42);
+      const at = n.at === 0 ? "시작" : fmt(n.at);
+      return (
+        (i ? '<span class="arrow">▸</span>' : "") +
+        `<div class="${cls}">${pic}<div class="nm" title="${n.name}">${n.name}${n.isShiny ? " ★" : ""}</div><div class="at">${at}</div></div>`
+      );
+    })
+    .join("");
+}
+/** 다음 단계가 남았으면 그것만 짚어 준다. 표 전체를 다시 설명할 필요는 없다. */
+function chainNote(tree) {
+  const i = tree.findIndex((n) => !n.reached);
+  const next = tree[i];
+  const same = i > 0 && tree[i - 1].dexId === next.dexId; // 같은 종이 이어지면 마스터 — "다음 리자몽"이라 하면 헷갈린다
+  return next
+    ? next.unknown ? "다음 모습은 쓰는 대로 갈립니다" : "다음 " + (same ? "마스터" : next.name)
+    : tree.length ? "끝까지 왔습니다" : "";
+}
+
+/*
+ * 박스 상세의 진화 트리 — 펼친 아이 것만 그때 받아 온다. 박스 전부의 트리를 늘 만들면
+ * 갱신할 때마다 안 보는 그림까지 받게 된다. 모습이 바뀌면(진화 · 돌 · 폼) 열쇠가 달라져 다시 받는다.
+ */
+let monTree = { key: "", nodes: null };
+const treeKey = (m) => [m.id, m.species, m.stageKey, m.stone, m.shade, m.form && m.form.cur, m.shiny].join("|");
+const treeInner = (m, nodes) =>
+  `<h5>진화 트리<span>${m.stone && m.evolveTo ? "🪨 멈춤 — 돌을 빼면 " + m.evolveTo : m.stone ? "🪨 진화 멈춤" : chainNote(nodes)}</span></h5><div class="chain">${chainHtml(nodes)}</div>`;
+function monTreeHtml(m) {
+  if (!m.id || m.stageKey === "egg") return ""; // 알은 깨기 전까지 무엇인지 모른다
+  const key = treeKey(m);
+  if (monTree.key !== key) {
+    monTree = { key, nodes: null };
+    window.ptb.monTree(m.id).then((nodes) => {
+      if (monTree.key !== key) return; // 그새 다른 아이를 펼쳤다
+      monTree.nodes = nodes || [];
+      const el = document.querySelector("#boxList .evt");
+      if (el) monTree.nodes.length ? (el.innerHTML = treeInner(m, monTree.nodes)) : el.remove();
+    }).catch(() => { if (monTree.key === key) monTree.key = ""; });
+  }
+  if (monTree.nodes && !monTree.nodes.length) return "";
+  return `<div class="evt">${monTree.nodes ? treeInner(m, monTree.nodes) : ""}</div>`;
+}
 // 💿 기술 관리 — 펼쳐 둔 아이와 고르는 중인 기술(저장 전). 박스가 다시 그려져도 고르던 것이 남게 여기 둔다
 let moveDraft = null; // { id, ids: Set }
 // 💿 기술 관리 목록 정렬 — learn(배운 순) · power(위력 순) · type(타입별). first: 고른 것을 위로. 이 PC 에만 기억한다
@@ -719,7 +753,7 @@ $("boxList").addEventListener("focusout", (e) => {
 });
 
 function profileHtml(p, m = {}, bag = [], stones = 0, shades = 0) {
-  if (!p) return '<div class="prof"><div class="meta">이 종의 상세 정보가 없습니다.</div></div>';
+  if (!p) return `<div class="prof">${monTreeHtml(m)}<div class="meta">이 종의 상세 정보가 없습니다.</div></div>`; // 🦖 디지몬 · 알
 
   const types = (p.typeKeys || [])
     .map((k, i) => `<span class="ty t-${k}">${p.types[i]}</span>`)
@@ -852,6 +886,7 @@ function profileHtml(p, m = {}, bag = [], stones = 0, shades = 0) {
       ${tmLeft}
       <h5>나무열매${rec}</h5>
       ${taste}
+      ${monTreeHtml(m)}
       ${feed}
       ${boost}
       ${formHtml(m)}
@@ -923,6 +958,7 @@ $("boxList").addEventListener("click", async (e) => {
   if (nc) return saveNick(nc.dataset.nickclear, "");
 
   const fv = e.target.closest("button[data-fav]");
+    monTree.key = ""; // 펼칠 때마다 새로 받는다(성장 속도 설정이 바뀌면 필요량이 달라진다)
   if (fv) {
     const r = await window.ptb.boxFav(fv.dataset.fav);
     if (!r || !r.ok) toast((r && r.reason) || "바꾸지 못했습니다", "bad");
